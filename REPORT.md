@@ -188,6 +188,17 @@ correctly, no error banner), and a re-read of the iteration 1 changes.
 | 4 | Real check: new "exact amount of 0 → 422" case and a **headless-browser render check** (Edge/Chrome `--dump-dom`: 4 plan lines, 12 expense rows, green/red balances, total, no error banner; skipped if no browser) | real check 65/65 |
 
 **Results:** 258 tests passed, 0 failed; coverage 99 %; lint clean; real check 65/65 passed.
+
+### Iteration 3 – Findings
+
+Third review: a clean-install test (fresh `git clone`, new venv with **only**
+`requirements.txt`, then the exact command `uvicorn app.main:app --reload`: health, page, demo
+and settle-up all worked), a SQL query count per request, and a consistency check of this report.
+
+| # | Type | Finding |
+|---|------|---------|
+| 1 | Code smell (performance) | **N+1 queries.** Relationships load lazily, so every read endpoint runs one extra query per expense: 16 SQL queries for `balances`/`settle-up`/`summary` on the 12-expense demo, growing linearly with the trip. |
+| 2 | Docs | Iteration 2 fix #2 says the time table was completed, but section 10 still showed Phase 6 as open. |
 ## 8. Decisions and assumptions
 
 From [DECISIONS.md](DECISIONS.md):
