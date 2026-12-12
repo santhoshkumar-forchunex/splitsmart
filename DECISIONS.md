@@ -47,3 +47,13 @@
 20. **CSV exports neutralise formulas**: user text that starts with `=`, `+`, `-`, `@`, tab
     or carriage return gets a leading `'` so spreadsheets do not run it. Numbers are unchanged.
 21. **Duplicate-name races** (two requests adding the same member at once) return 409, not 500.
+
+## Level 2
+
+22. **Roadmap choice**: 8 upgrades chosen from 18 candidates (see ROADMAP.md): migrations,
+    accounts + per-group access, payment confirmation + "my view", activity history, auth
+    hardening, health/request logging, browser E2E tests, CI. Docker was cut because the Docker
+    engine is not running and starting it would change things outside this folder.
+23. **Backup first**: the user's demo database was copied to `splitsmart-backup-before-level2.db`
+    before any schema change (the running demo server on port 8000 migrates it on reload).
+
