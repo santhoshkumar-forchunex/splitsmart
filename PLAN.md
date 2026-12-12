@@ -117,7 +117,8 @@ greedy plan is kept.
 - **Percent**: percentages (max 2 decimals) must total 100 (±0.01). Shares use the
   largest-remainder method so they sum exactly to the total.
 - Every participant and the payer must be members of the group; participants must be unique;
-  amount > 0 with at most 2 decimals; exact amounts ≥ 0; percents between 0 and 100.
+  amount > 0 with at most 2 decimals; exact amounts > 0; percents > 0 and ≤ 100 (members
+  who owe nothing are simply left out of the split).
 
 ## 7. Test plan
 

@@ -16,8 +16,9 @@ SplitType = Literal["equal", "exact", "percent"]
 MAX_AMOUNT = Decimal("100000000")  # 100 million per expense is plenty for a trip
 
 PositiveAmount = Annotated[Decimal, Field(gt=0, lt=MAX_AMOUNT, decimal_places=2)]
-ShareAmount = Annotated[Decimal, Field(ge=0, lt=MAX_AMOUNT, decimal_places=2)]
-Percent = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2)]
+# Split amounts and percentages must be > 0: leave out members who owe nothing.
+ShareAmount = Annotated[Decimal, Field(gt=0, lt=MAX_AMOUNT, decimal_places=2)]
+Percent = Annotated[Decimal, Field(gt=0, le=100, decimal_places=2)]
 
 
 class StrictModel(BaseModel):
@@ -38,11 +39,6 @@ class GroupCreate(StrictModel):
     @classmethod
     def _upper(cls, v: str) -> str:
         return v.upper()
-
-    @field_validator("members", mode="before")
-    @classmethod
-    def _strip_members(cls, v):
-        return [m.strip() if isinstance(m, str) else m for m in v] if isinstance(v, list) else v
 
 
 class MemberCreate(StrictModel):

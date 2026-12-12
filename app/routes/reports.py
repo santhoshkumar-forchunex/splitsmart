@@ -125,6 +125,15 @@ def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "group"
 
 
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_text(value: str) -> str:
+    """Neutralise spreadsheet formulas in user text (CSV injection): a cell starting with
+    = + - @ or a control character is prefixed with a single quote."""
+    return "'" + value if value[:1] in FORMULA_PREFIXES else value
+
+
 def _csv_response(rows: list[list[str]], filename: str) -> Response:
     buffer = io.StringIO()
     csv.writer(buffer, lineterminator="\n").writerows(rows)
@@ -143,7 +152,7 @@ def export_balances(group_id: int, db: Session = Depends(get_db)):
              "net_balance", "status", "currency"]]
     for b in data.balances:
         rows.append([
-            b.name,
+            _csv_text(b.name),
             format_cents(b.paid_cents),
             format_cents(b.owed_cents),
             format_cents(b.settlements_sent_cents),
@@ -161,5 +170,5 @@ def export_settle_up(group_id: int, db: Session = Depends(get_db)):
     plan = _settle_up(group)
     rows = [["from", "to", "amount", "currency", "instruction"]]
     for p in plan.payments:
-        rows.append([p.from_name, p.to_name, p.amount, group.currency, p.text])
+        rows.append([_csv_text(p.from_name), _csv_text(p.to_name), p.amount, group.currency, _csv_text(p.text)])
     return _csv_response(rows, f"{_slug(group.name)}-settle-up.csv")

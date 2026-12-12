@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -21,6 +22,17 @@ def _check_unique_names(existing: list[str], new: list[str]) -> None:
                 status_code=409, detail=f"A member named '{name}' is already in this group."
             )
         seen.add(key)
+
+
+def _commit_members(db: Session, name: str) -> None:
+    """Commit, turning a unique-name race (two requests adding the same name) into a 409."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409, detail=f"A member named '{name}' is already in this group."
+        ) from None
 
 
 @router.get("", response_model=list[GroupListItem])
@@ -77,7 +89,7 @@ def add_member(group_id: int, body: MemberCreate, db: Session = Depends(get_db))
     _check_unique_names([m.name for m in group.members], [body.name])
     member = Member(group_id=group.id, name=body.name)
     db.add(member)
-    db.commit()
+    _commit_members(db, body.name)
     db.refresh(member)
     return MemberOut(id=member.id, name=member.name)
 

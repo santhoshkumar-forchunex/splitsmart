@@ -77,8 +77,11 @@ def _exact(amount_cents: int, splits: list[SplitRequest], names: dict[int, str])
     for s in splits:
         if s.amount is None:
             raise SplitError(f"Exact split: enter an amount for {names[s.member_id]}.")
-        if s.amount < 0:
-            raise SplitError(f"Exact split: the amount for {names[s.member_id]} cannot be negative.")
+        if s.amount <= 0:
+            raise SplitError(
+                f"Exact split: the amount for {names[s.member_id]} must be greater than 0 "
+                "(leave out members who owe nothing)."
+            )
         try:
             cents.append(to_cents(s.amount))
         except ValueError:
@@ -105,9 +108,10 @@ def _percent(amount_cents: int, splits: list[SplitRequest], names: dict[int, str
     for s in splits:
         if s.percent is None:
             raise SplitError(f"Percent split: enter a percentage for {names[s.member_id]}.")
-        if s.percent < 0 or s.percent > 100:
+        if s.percent <= 0 or s.percent > 100:
             raise SplitError(
-                f"Percent split: the percentage for {names[s.member_id]} must be between 0 and 100."
+                f"Percent split: the percentage for {names[s.member_id]} must be more than 0 "
+                "and at most 100."
             )
         try:
             bps.append(to_basis_points(s.percent))

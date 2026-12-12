@@ -41,3 +41,9 @@
 17. **Expense edit** is a full replacement (`PUT`) of the expense and its shares.
 18. **Dates**: an expense/settlement date defaults to today if omitted; dates are plain
     calendar dates (no time zone).
+19. **Split amounts must be > 0** (self-review iteration 1): an exact amount of 0.00 or a 0 %
+    share is refused with 422; a member who owes nothing is left out of the split. (Equal
+    splits of tiny amounts can still give someone a 0.00 share through cent rounding.)
+20. **CSV exports neutralise formulas**: user text that starts with `=`, `+`, `-`, `@`, tab
+    or carriage return gets a leading `'` so spreadsheets do not run it. Numbers are unchanged.
+21. **Duplicate-name races** (two requests adding the same member at once) return 409, not 500.

@@ -238,7 +238,9 @@ function renderPlan() {
   const n = plan.payment_count;
   $("#plan-method").textContent = plan.method === "exact"
     ? `${n} payment${n === 1 ? "" : "s"} (exact search; greedy would need ${plan.greedy_payment_count}).`
-    : `${n} payment${n === 1 ? "" : "s"} — the minimum possible${plan.exact_payment_count === null ? " found by greedy (group too large for exact search)" : ""}.`;
+    : plan.exact_payment_count === null
+      ? `${n} payment${n === 1 ? "" : "s"} (greedy plan, at most one fewer than the number of people with a balance; too many people for the exact search).`
+      : `${n} payment${n === 1 ? "" : "s"} — the minimum possible.`;
   list.replaceChildren(...plan.payments.map((p) =>
     el("li", {},
       el("span", {}, p.text, " ", el("span", { class: "muted small" }, state.group.currency)),

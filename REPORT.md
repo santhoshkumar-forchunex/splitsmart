@@ -6,7 +6,7 @@
 2. Expenses can be split equally, by exact amounts, or by percentages, with full validation.
 3. Balances are kept in integer cents, so they always sum to exactly 0.
 4. Settle-up combines a greedy planner with an exact zero-sum-subgroup search (≤ 8 members) and returns the plan with fewer payments.
-5. A one-page vanilla-JS frontend covers everything: summary chart, CSV export, a "Goa 2026" demo, plus 250 tests and a live end-to-end check.
+5. A one-page vanilla-JS frontend covers everything: summary chart, CSV export, a "Goa 2026" demo, plus 258 tests and a live end-to-end check.
 
 ## 2. Features delivered vs requested
 
@@ -120,9 +120,10 @@ python scripts/real_check.py
 | Suite | Tests | Result |
 |---|---:|---|
 | `tests/test_settlement.py` (incl. 150 random cases checked against brute force) | 163 | all passed |
-| `tests/test_splits.py` | 22 | all passed |
-| `tests/test_api.py` (every endpoint, valid and invalid input) | 65 | all passed |
-| **Total** | **250** | **250 passed, 0 failed** |
+| `tests/test_splits.py` | 24 | all passed |
+| `tests/test_api.py` (every endpoint, valid and invalid input) | 68 | all passed |
+| `tests/test_frontend.py` (app.js ↔ index.html ids, form fields, API paths) | 3 | all passed |
+| **Total** | **258** | **258 passed, 0 failed** |
 | Coverage (`pytest --cov=app`) | | **99 %** (only the production `get_db` body is not covered; tests override it) |
 | Real check (`scripts/real_check.py`, live uvicorn) | 59 checks | **59/59 passed** |
 
@@ -147,6 +148,21 @@ Every feature in KICKOFF.md is present. These problems were found:
 | 7 | Code smell | `GroupCreate._strip_members` duplicates what `str_strip_whitespace` already does for list items (confirmed: the config strips nested strings). |
 | 8 | Docs | REPORT time table left Phase 6 open; PLAN.md splitting rules must match the fix for #2. |
 
+### Iteration 1 – Fixes and results
+
+| # | Fix | Verified by |
+|---|-----|-------------|
+| 1 | `reports._csv_text` prefixes user text starting with `= + - @ 	 ` with `'`; numbers are untouched | `test_export_csv_neutralises_formulas` |
+| 2 | Exact amounts and percentages must be > 0 (schema `gt=0` and service check, clear message) | new unit cases (`-1`, `0`, `0.00`, `0 %`) and API cases |
+| 3 | Settle-up note for > 8 members now says it is a greedy plan, without claiming it is minimal | code review (UI text only) |
+| 4 | `add_member` catches `IntegrityError` → rollback → 409 | `test_add_member_race_returns_409_not_500` (simulated race) |
+| 5 | New `tests/test_frontend.py`: ids, form fields and API paths used by `app.js` must exist | the 3 tests, plus a mutation check showing each one catches an injected mistake |
+| 6 | End-to-end circular-debt test from real expenses (equal circle → 0 payments; unequal circle → 2) | `test_circular_debts_from_real_expenses` |
+| 7 | Removed the redundant validator | existing whitespace tests still pass |
+| 8 | PLAN.md, DECISIONS.md (#19–#21) and this report updated | – |
+
+**Results:** 258 tests passed, 0 failed (was 250); coverage 99 %; real check 59/59 passed.
+
 ## 8. Decisions and assumptions
 
 From [DECISIONS.md](DECISIONS.md):
@@ -169,6 +185,9 @@ From [DECISIONS.md](DECISIONS.md):
 16. A repo-local git identity is used (none was configured globally).
 17. Editing an expense is a full replace (`PUT`).
 18. Dates are calendar dates and default to today.
+19. Exact split amounts and percentages must be > 0; members who owe nothing are left out.
+20. CSV exports neutralise formulas in user text.
+21. Duplicate-name races return 409, not 500.
 
 ## 9. Known limitations and future improvements
 

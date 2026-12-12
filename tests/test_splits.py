@@ -53,9 +53,10 @@ def test_exact_split_missing_amount():
         shares(1000, "exact", [SplitRequest(1, amount=Decimal("10")), SplitRequest(2)])
 
 
-def test_exact_split_negative_amount():
-    with pytest.raises(SplitError, match="cannot be negative"):
-        shares(1000, "exact", [SplitRequest(1, amount=Decimal("-1")), SplitRequest(2, amount=Decimal("11"))])
+@pytest.mark.parametrize("bad", ["-1", "0", "0.00"])
+def test_exact_split_amount_must_be_positive(bad):
+    with pytest.raises(SplitError, match="must be greater than 0"):
+        shares(1000, "exact", [SplitRequest(1, amount=Decimal(bad)), SplitRequest(2, amount=Decimal("10"))])
 
 
 def test_exact_split_too_many_decimals():
@@ -93,8 +94,10 @@ def test_percent_split_not_100_is_rejected():
 def test_percent_split_missing_or_out_of_range():
     with pytest.raises(SplitError, match="enter a percentage for A"):
         shares(1000, "percent", [SplitRequest(1)])
-    with pytest.raises(SplitError, match="between 0 and 100"):
+    with pytest.raises(SplitError, match="more than 0 and at most 100"):
         shares(1000, "percent", [SplitRequest(1, percent=Decimal("120"))])
+    with pytest.raises(SplitError, match="more than 0 and at most 100"):
+        shares(1000, "percent", [SplitRequest(1, percent=Decimal("0")), SplitRequest(2, percent=Decimal("100"))])
     with pytest.raises(SplitError, match="at most 2 decimals"):
         shares(1000, "percent", [SplitRequest(1, percent=Decimal("99.999")), SplitRequest(2, percent=Decimal("0.001"))])
 

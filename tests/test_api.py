@@ -138,6 +138,16 @@ def test_add_member_invalid(client, trip, body):
     assert client.post(f"/api/groups/{trip['id']}/members", json=body).status_code == 422
 
 
+def test_add_member_race_returns_409_not_500(client, trip, monkeypatch):
+    # Simulate two simultaneous requests: the pre-check passes, the DB unique constraint fires.
+    import app.routes.groups as groups_module
+
+    monkeypatch.setattr(groups_module, "_check_unique_names", lambda existing, new: None)
+    r = client.post(f"/api/groups/{trip['id']}/members", json={"name": "Asha"})
+    assert r.status_code == 409 and "already in this group" in r.json()["detail"]
+    assert client.post(f"/api/groups/{trip['id']}/members", json={"name": "Eve"}).status_code == 201
+
+
 def test_remove_member(client, trip):
     r = client.delete(f"/api/groups/{trip['id']}/members/{trip['ids']['Dev']}")
     assert r.status_code == 204
@@ -292,7 +302,9 @@ def test_create_expense_business_rule_errors(client, trip):
         (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "percent": "60"}, {"member_id": ids["Chen"], "percent": "30"}], split_type="percent"),
          "must add up to 100"),
         (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "percent": "101"}], split_type="percent"), "less than or equal to 100"),
-        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "amount": "-1"}], split_type="exact"), "greater than or equal to 0"),
+        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "amount": "-1"}], split_type="exact"), "greater than 0"),
+        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "amount": "0"}, {"member_id": ids["Chen"], "amount": "10"}], split_type="exact"), "greater than 0"),
+        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "percent": "0"}, {"member_id": ids["Chen"], "percent": "100"}], split_type="percent"), "greater than 0"),
     ]
     for body, fragment in cases:
         r = client.post(f"/api/groups/{gid}/expenses", json=body)
@@ -338,6 +350,23 @@ def test_settle_up_text_and_full_settlement(client, trip):
         assert r.status_code == 201
     assert set(balances_by_name(client, gid).values()) == {0}
     assert client.get(f"/api/groups/{gid}/settle-up").json()["payments"] == []
+
+
+def test_circular_debts_from_real_expenses(client):
+    g = client.post("/api/groups", json={"name": "Circle", "members": ["A", "B", "C"]}).json()
+    gid = g["id"]
+    m = {x["name"]: x["id"] for x in g["members"]}
+    # B pays 30 for A, C pays 30 for B, A pays 30 for C: A owes B, B owes C, C owes A.
+    for payer, owes in (("B", "A"), ("C", "B"), ("A", "C")):
+        client.post(f"/api/groups/{gid}/expenses", json=expense(m[payer], "30", [{"member_id": m[owes]}]))
+    assert set(balances_by_name(client, gid).values()) == {0}
+    assert client.get(f"/api/groups/{gid}/settle-up").json()["payments"] == []
+    # Unequal circle: B pays 100 for A, C pays 50 for B, A pays 30 for C -> A -70, B +50, C +20.
+    for payer, owes, amount in (("B", "A", "100"), ("C", "B", "50"), ("A", "C", "30")):
+        client.post(f"/api/groups/{gid}/expenses", json=expense(m[payer], amount, [{"member_id": m[owes]}]))
+    assert balances_by_name(client, gid) == {"A": -7000, "B": 5000, "C": 2000}
+    plan = client.get(f"/api/groups/{gid}/settle-up").json()
+    assert [p["text"] for p in plan["payments"]] == ["A pays B 50.00", "A pays C 20.00"]
 
 
 def test_settle_up_exact_method_reported(client):
@@ -453,6 +482,19 @@ def test_export_settle_up_csv(client, trip):
     r = client.get(f"/api/groups/{gid}/export/settle-up.csv")
     assert 'filename="test-trip-settle-up.csv"' in r.headers["content-disposition"]
     assert read_csv(r) == [["from", "to", "amount", "currency", "instruction"], ["Ben", "Asha", "30.00", "EUR", "Ben pays Asha 30.00"]]
+
+
+def test_export_csv_neutralises_formulas(client):
+    g = client.post("/api/groups", json={"name": "Evil", "members": ['=HYPERLINK("http://x")', "+Bob", "@Cy", "-Dee", "Ed"]}).json()
+    gid = g["id"]
+    m = [x["id"] for x in g["members"]]
+    client.post(f"/api/groups/{gid}/expenses", json=expense(m[4], "40", [{"member_id": i} for i in m[:4]]))
+    balance_rows = read_csv(client.get(f"/api/groups/{gid}/export/balances.csv"))
+    assert [r[0] for r in balance_rows[1:]] == ["'=HYPERLINK(\"http://x\")", "'+Bob", "'@Cy", "'-Dee", "Ed"]
+    assert balance_rows[1][5] == "-10.00"  # numbers are left alone
+    plan_rows = read_csv(client.get(f"/api/groups/{gid}/export/settle-up.csv"))
+    assert all(r[0].startswith("'") and r[4].startswith("'") for r in plan_rows[1:])
+    assert all(r[1] == "Ed" for r in plan_rows[1:])
 
 
 def test_export_settle_up_csv_when_settled(client, trip):
