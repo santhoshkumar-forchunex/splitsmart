@@ -23,3 +23,6 @@ Thumbs.db
 realcheck_*.log
 .realcheck-browser/
 .pytest_tmp/
+
+# Demo video (41 MB; rebuild with scripts/make_demo_video.py)
+docs/video/*.mp4

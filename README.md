@@ -95,6 +95,7 @@ docs/           architecture, API, development, security, decisions, roadmap, hi
 | [Decisions](docs/DECISIONS.md) | Every choice made, with the reason |
 | [Roadmap](docs/ROADMAP.md) | Current limitations and what could come next |
 | [History](docs/HISTORY.md) | How the project was built, phase by phase, with each review round |
+| [Project overview](docs/PROJECT-OVERVIEW.md) | What SplitSmart is and how it works, in plain language; demo video in `docs/video/` |
 | [Plan](PLAN.md) | How the project started: the original YOLO-mode instructions and the first plan, unedited |
 
 ## Tech stack

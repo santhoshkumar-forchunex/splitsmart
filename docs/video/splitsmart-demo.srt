@@ -1,0 +1,95 @@
+1
+00:00:00,796 --> 00:00:05,806
+This is SplitSmart, a web app for sharing trip expenses with friends.
+
+2
+00:00:06,068 --> 00:00:13,002
+Everyone adds what they paid. The app works out who owes whom, with the fewest possible payments.
+
+3
+00:00:14,092 --> 00:00:18,846
+Every person has their own account. Let's sign up as Diya.
+
+4
+00:00:21,110 --> 00:00:27,549
+Diya has no trips yet, so we load the demo: a five-day trip to Goa with five friends.
+
+5
+00:00:27,968 --> 00:00:36,653
+This is the trip. Diya owns it. The You card tells her at a glance that she gets back about twenty-four thousand rupees.
+
+6
+00:00:37,046 --> 00:00:42,426
+These are the trip members. Each one can be linked to a friend's own account.
+
+7
+00:00:42,821 --> 00:00:48,751
+Balances show who is ahead and who is behind. Together they always add up to zero.
+
+8
+00:00:49,155 --> 00:00:55,504
+Settle up turns the balances into a short plan. Just four payments clear every debt.
+
+9
+00:00:55,898 --> 00:01:01,523
+Adding an expense is quick. Diya paid five hundred rupees for ice cream.
+
+10
+00:01:01,931 --> 00:01:09,825
+An expense can be split equally, by exact amounts, or by percentages. This one is split equally.
+
+11
+00:01:10,222 --> 00:01:16,102
+As soon as it is saved, the expense list, the balances and the plan all update.
+
+12
+00:01:16,509 --> 00:01:22,569
+The summary shows the total cost, the cost per person, and spending by category.
+
+13
+00:01:22,968 --> 00:01:28,327
+Now the group part. Diya shares the trip's invite link with her friends.
+
+14
+00:01:28,728 --> 00:01:34,072
+Meera opens the link on her own phone, signs up, and joins the trip.
+
+15
+00:01:37,428 --> 00:01:42,633
+She taps This is me on her name, so the app knows which balance is hers.
+
+16
+00:01:43,022 --> 00:01:48,496
+Meera has already sent Diya the money by UPI, so she taps Mark paid.
+
+17
+00:01:48,890 --> 00:01:54,854
+The payment now waits. It only counts once the person who received it confirms it.
+
+18
+00:01:55,235 --> 00:01:58,040
+Now we switch back to Diya's account.
+
+19
+00:02:03,217 --> 00:02:09,791
+Diya is asked: did Meera pay you? The money arrived, so she confirms.
+
+20
+00:02:10,187 --> 00:02:15,651
+If the money had never arrived, she could reject it, and the debt would stay open.
+
+21
+00:02:16,055 --> 00:02:22,149
+Every change is kept in the history: who added, paid or confirmed what, and when.
+
+22
+00:02:23,301 --> 00:02:34,116
+Under the hood, a Python FastAPI server stores everything in a SQLite database. Money is kept in whole paise, so nothing is lost to rounding.
+
+23
+00:02:34,372 --> 00:02:41,346
+Settle up searches for the fewest payments, and more than three hundred automated tests check every part of the app.
+
+24
+00:02:42,479 --> 00:02:51,158
+SplitSmart was planned, built, tested and documented by Claude Code, working on its own. Thanks for watching.

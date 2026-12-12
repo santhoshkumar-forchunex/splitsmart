@@ -149,3 +149,9 @@ each heading refers to [HISTORY.md](HISTORY.md). Later entries can replace earli
 54. **The original instructions are kept unedited in one file, `PLAN.md`** (the two
     instructions and the agent's first plan). They are the record of how the project started
     autonomously in YOLO mode, so they keep their old names and links. The current docs are in `docs/`.
+55. **The demo video is recorded by a script, not by hand** (`scripts/make_demo_video.py`). Edge
+    records its own tab (getDisplayMedia + MediaRecorder, MP4) while Playwright drives the real
+    app, and the built-in Windows voice speaks the narration. Nothing extra to install and no online
+    service. Frames go through a fixed 1920x1080 canvas, because the encoder cannot handle a size
+    change. The MP4 (about 40 MB) is git-ignored and rebuilt by the script; the subtitles (.srt) are
+    committed.
