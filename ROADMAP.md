@@ -137,3 +137,13 @@ is covered at least once.
 - `.github/workflows/ci.yml`: Python 3.12, install dev requirements, `ruff check`,
   `ruff format --check`, `pytest --cov=app --cov-fail-under=95`, `scripts/real_check.py`,
   Playwright E2E with Chromium.
+
+## Outcome (after Level 2)
+
+All 8 chosen upgrades were delivered as designed; none was cut. Changes to the design notes made during the build:
+- Upgrade 4: the History panel is collapsed by default and shows the last 50 entries; the API defaults to 100 (max 500).
+- Upgrade 5: added `Cross-Origin-Opener-Policy`, `Permissions-Policy` and `Cache-Control: no-store` on the API.
+- Upgrade 7: the E2E tests also fail on unexpected failed requests. This found a missing favicon and a time-zone bug in the history.
+- Self-review added: session cleanup, race-safe "This is me" and join, and a lighter access check for the history.
+
+Details: [REPORT-LEVEL2.md](REPORT-LEVEL2.md).
