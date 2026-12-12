@@ -1,0 +1,46 @@
+# Continuous integration for SplitSmart. Free: GitHub-hosted runners, no secrets, no paid services.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Install the browser for the end-to-end tests
+        run: python -m playwright install --with-deps chromium
+
+      - name: Tests (unit, API, migrations, browser E2E) with coverage
+        env:
+          SPLITSMART_E2E_BROWSER: chromium
+        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=95
+
+      - name: Real check (live server on port 8100, hand-calculated expectations)
+        run: python scripts/real_check.py
+
+      - name: Server log of the real check
+        if: always()
+        run: cat realcheck_server.log || true

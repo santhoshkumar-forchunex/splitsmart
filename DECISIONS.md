@@ -120,3 +120,8 @@
 47. **Activity times are sent with their UTC zone**: SQLite drops the zone, so the browser read
     UTC as local time and the History panel said "5 h ago" for a fresh change (seen in an E2E
     screenshot). Payment rows were reflowed (date/note on a second line, buttons grouped).
+48. **CI** (upgrade 8): `.github/workflows/ci.yml` on GitHub-hosted Ubuntu with Python 3.12: ruff
+    lint + format check, the whole pytest suite with coverage (fails under 95 %), browser E2E with
+    Playwright's Chromium, and the real check. Read-only token, no secrets. It was not pushed or run
+    on GitHub (the rules say do not push); `tests/test_ci.py` keeps it in step with the project and
+    its YAML was parsed once with a temporary PyYAML install.
