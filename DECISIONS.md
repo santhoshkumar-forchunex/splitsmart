@@ -1,0 +1,43 @@
+# Decisions and assumptions
+
+1. **Money as integer cents** everywhere in the database and services; the API accepts
+   amounts as decimal strings or numbers (max 2 decimals) and returns both `*_cents`
+   (integer) and a formatted string (e.g. `"250.00"`) for display.
+2. **Percentages as basis points** (33.33% = 3333) so they are integers as well;
+   percentages may have at most 2 decimals.
+3. **Rounding of equal splits**: leftover cents go 1 each to the first participants
+   ordered by member id (deterministic). 100.00/3 = 33.34 + 33.33 + 33.33.
+4. **Exact-split tolerance**: the shares may differ from the total by at most 0.01; the
+   difference is absorbed by the largest share so stored shares always sum exactly to the
+   total (balances then sum to exactly 0).
+5. **Percent splits**: total must be 100 within ±0.01; cents are allocated by the
+   largest-remainder method, ties broken by member id.
+6. **Removing a member** who is referenced by any expense (as payer or participant) or
+   settlement is refused with **409 Conflict** and a clear message; delete or edit those
+   records first. This keeps history consistent.
+7. **Duplicate member names** within one group are refused with 409 (names are compared
+   case-insensitively after trimming).
+8. **Exact settle-up search** runs when the number of members with a non-zero balance is
+   ≤ 8 (this covers every group of up to 8 members, as requested). Otherwise greedy only.
+   On a tie the greedy plan is returned.
+9. **Settlements** move money from debtor to creditor: `from` balance goes up, `to`
+   balance goes down. Overpaying is allowed (balances just flip sign); payer and receiver
+   must differ.
+10. **Demo data**: "Load demo data" deletes any previous demo group (flag `is_demo`) and
+    creates a fresh "Goa 2026" group in INR, so clicking twice never duplicates it. User
+    groups with the same name are never touched.
+11. **Currency** is a free 3-letter code (upper-cased), used for display only; no conversion.
+12. **Cost per person** = total expenses / number of members (integer division, rounded
+    half-up to the cent for display). **Biggest spender** = member who paid the most;
+    ties broken alphabetically.
+13. **Database** file is `splitsmart.db` in the project folder, overridable with the
+    `SPLITSMART_DB` environment variable (tests use an in-memory database).
+14. **Tables are created on startup** with `Base.metadata.create_all` (no migration tool;
+    this is a fresh app).
+15. **Test dependencies** live in `requirements-dev.txt` (which includes
+    `requirements.txt`), so the app itself installs with the one required command.
+16. **Git identity**: no global git identity was configured on this machine, so a
+    repo-local identity "SplitSmart Dev <splitsmart@localhost>" is used for the commits.
+17. **Expense edit** is a full replacement (`PUT`) of the expense and its shares.
+18. **Dates**: an expense/settlement date defaults to today if omitted; dates are plain
+    calendar dates (no time zone).
