@@ -103,7 +103,10 @@ def load_demo(db: Session) -> Group:
                 date=date.fromisoformat(day),
                 category=category,
                 split_type=split_type,
-                shares=[ExpenseShare(member_id=s.member_id, share_cents=s.share_cents, percent_bp=s.percent_bp) for s in shares],
+                shares=[
+                    ExpenseShare(member_id=s.member_id, share_cents=s.share_cents, percent_bp=s.percent_bp)
+                    for s in shares
+                ],
             )
         )
     db.commit()

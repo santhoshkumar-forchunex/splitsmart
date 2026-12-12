@@ -1,11 +1,11 @@
 """Groups and members."""
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import DbSession
 from app.models import Expense, ExpenseShare, Group, Member, Settlement
 from app.routes.common import get_group_or_404, group_out
 from app.schemas import GroupCreate, GroupListItem, GroupOut, MemberCreate, MemberOut
@@ -18,9 +18,7 @@ def _check_unique_names(existing: list[str], new: list[str]) -> None:
     for name in new:
         key = name.casefold()
         if key in seen:
-            raise HTTPException(
-                status_code=409, detail=f"A member named '{name}' is already in this group."
-            )
+            raise HTTPException(status_code=409, detail=f"A member named '{name}' is already in this group.")
         seen.add(key)
 
 
@@ -30,19 +28,13 @@ def _commit_members(db: Session, name: str) -> None:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(
-            status_code=409, detail=f"A member named '{name}' is already in this group."
-        ) from None
+        raise HTTPException(status_code=409, detail=f"A member named '{name}' is already in this group.") from None
 
 
 @router.get("", response_model=list[GroupListItem])
-def list_groups(db: Session = Depends(get_db)):
-    member_count = (
-        select(func.count(Member.id)).where(Member.group_id == Group.id).scalar_subquery()
-    )
-    expense_count = (
-        select(func.count(Expense.id)).where(Expense.group_id == Group.id).scalar_subquery()
-    )
+def list_groups(db: DbSession):
+    member_count = select(func.count(Member.id)).where(Member.group_id == Group.id).scalar_subquery()
+    expense_count = select(func.count(Expense.id)).where(Expense.group_id == Group.id).scalar_subquery()
     rows = db.execute(
         select(Group, member_count, expense_count).order_by(Group.created_at.desc(), Group.id.desc())
     ).all()
@@ -60,7 +52,7 @@ def list_groups(db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=GroupOut, status_code=status.HTTP_201_CREATED)
-def create_group(body: GroupCreate, db: Session = Depends(get_db)):
+def create_group(body: GroupCreate, db: DbSession):
     _check_unique_names([], body.members)
     group = Group(name=body.name, currency=body.currency)
     group.members = [Member(name=n) for n in body.members]
@@ -71,12 +63,12 @@ def create_group(body: GroupCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/{group_id}", response_model=GroupOut)
-def get_group(group_id: int, db: Session = Depends(get_db)):
+def get_group(group_id: int, db: DbSession):
     return group_out(get_group_or_404(db, group_id))
 
 
 @router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_group(group_id: int, db: Session = Depends(get_db)):
+def delete_group(group_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     db.delete(group)
     db.commit()
@@ -84,7 +76,7 @@ def delete_group(group_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{group_id}/members", response_model=MemberOut, status_code=status.HTTP_201_CREATED)
-def add_member(group_id: int, body: MemberCreate, db: Session = Depends(get_db)):
+def add_member(group_id: int, body: MemberCreate, db: DbSession):
     group = get_group_or_404(db, group_id)
     _check_unique_names([m.name for m in group.members], [body.name])
     member = Member(group_id=group.id, name=body.name)
@@ -95,7 +87,7 @@ def add_member(group_id: int, body: MemberCreate, db: Session = Depends(get_db))
 
 
 @router.delete("/{group_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_member(group_id: int, member_id: int, db: Session = Depends(get_db)):
+def remove_member(group_id: int, member_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     member = db.get(Member, member_id)
     if member is None or member.group_id != group.id:

@@ -82,7 +82,9 @@ def test_percent_split_three_thirds_with_rounding_tolerance():
 
 
 def test_percent_split_keeps_basis_points():
-    out = compute_shares(5500, "percent", [SplitRequest(1, percent=Decimal("12.5")), SplitRequest(2, percent=Decimal("87.5"))], NAMES)
+    out = compute_shares(
+        5500, "percent", [SplitRequest(1, percent=Decimal("12.5")), SplitRequest(2, percent=Decimal("87.5"))], NAMES
+    )
     assert [(s.share_cents, s.percent_bp) for s in out] == [(688, 1250), (4812, 8750)]
 
 

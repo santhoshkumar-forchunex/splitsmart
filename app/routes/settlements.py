@@ -1,9 +1,8 @@
 """Settlement payments between members."""
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException, Response, status
 
-from app.database import get_db
+from app.database import DbSession
 from app.models import Settlement
 from app.routes.common import get_group_or_404, member_names, settlement_out
 from app.schemas import SettlementIn, SettlementOut
@@ -13,7 +12,7 @@ router = APIRouter(prefix="/api/groups/{group_id}/settlements", tags=["settlemen
 
 
 @router.get("", response_model=list[SettlementOut])
-def list_settlements(group_id: int, db: Session = Depends(get_db)):
+def list_settlements(group_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     names = member_names(group)
     ordered = sorted(group.settlements, key=lambda s: (s.date, s.id), reverse=True)
@@ -21,7 +20,7 @@ def list_settlements(group_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=SettlementOut, status_code=status.HTTP_201_CREATED)
-def create_settlement(group_id: int, body: SettlementIn, db: Session = Depends(get_db)):
+def create_settlement(group_id: int, body: SettlementIn, db: DbSession):
     group = get_group_or_404(db, group_id)
     names = member_names(group)
     for label, member_id in (("Payer", body.from_member_id), ("Receiver", body.to_member_id)):
@@ -46,13 +45,11 @@ def create_settlement(group_id: int, body: SettlementIn, db: Session = Depends(g
 
 
 @router.delete("/{settlement_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_settlement(group_id: int, settlement_id: int, db: Session = Depends(get_db)):
+def delete_settlement(group_id: int, settlement_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     settlement = db.get(Settlement, settlement_id)
     if settlement is None or settlement.group_id != group.id:
-        raise HTTPException(
-            status_code=404, detail=f"Settlement {settlement_id} not found in this group."
-        )
+        raise HTTPException(status_code=404, detail=f"Settlement {settlement_id} not found in this group.")
     db.delete(settlement)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

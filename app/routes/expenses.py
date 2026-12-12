@@ -1,9 +1,9 @@
 """Expenses: add, list, read, edit (full replace) and delete."""
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import DbSession
 from app.models import Expense, ExpenseShare, Group
 from app.routes.common import expense_out, get_group_or_404, member_names
 from app.schemas import ExpenseIn, ExpenseOut
@@ -24,9 +24,7 @@ def _apply(db: Session, group: Group, expense: Expense, body: ExpenseIn) -> None
     """Validate `body` against the group and write it into `expense` (new or existing)."""
     names = member_names(group)
     if body.payer_id not in names:
-        raise HTTPException(
-            status_code=422, detail=f"Payer (member id {body.payer_id}) is not a member of this group."
-        )
+        raise HTTPException(status_code=422, detail=f"Payer (member id {body.payer_id}) is not a member of this group.")
     amount_cents = to_cents(body.amount)
     requests = [SplitRequest(s.member_id, s.amount, s.percent) for s in body.splits]
     try:
@@ -45,13 +43,12 @@ def _apply(db: Session, group: Group, expense: Expense, body: ExpenseIn) -> None
         expense.shares.clear()
         db.flush()
     expense.shares = [
-        ExpenseShare(member_id=s.member_id, share_cents=s.share_cents, percent_bp=s.percent_bp)
-        for s in shares
+        ExpenseShare(member_id=s.member_id, share_cents=s.share_cents, percent_bp=s.percent_bp) for s in shares
     ]
 
 
 @router.get("", response_model=list[ExpenseOut])
-def list_expenses(group_id: int, db: Session = Depends(get_db)):
+def list_expenses(group_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     names = member_names(group)
     ordered = sorted(group.expenses, key=lambda e: (e.date, e.id), reverse=True)
@@ -59,7 +56,7 @@ def list_expenses(group_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=ExpenseOut, status_code=status.HTTP_201_CREATED)
-def create_expense(group_id: int, body: ExpenseIn, db: Session = Depends(get_db)):
+def create_expense(group_id: int, body: ExpenseIn, db: DbSession):
     group = get_group_or_404(db, group_id)
     expense = Expense(group_id=group.id)
     _apply(db, group, expense, body)
@@ -70,13 +67,13 @@ def create_expense(group_id: int, body: ExpenseIn, db: Session = Depends(get_db)
 
 
 @router.get("/{expense_id}", response_model=ExpenseOut)
-def get_expense(group_id: int, expense_id: int, db: Session = Depends(get_db)):
+def get_expense(group_id: int, expense_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     return expense_out(_get_expense_or_404(db, group, expense_id), member_names(group))
 
 
 @router.put("/{expense_id}", response_model=ExpenseOut)
-def update_expense(group_id: int, expense_id: int, body: ExpenseIn, db: Session = Depends(get_db)):
+def update_expense(group_id: int, expense_id: int, body: ExpenseIn, db: DbSession):
     group = get_group_or_404(db, group_id)
     expense = _get_expense_or_404(db, group, expense_id)
     _apply(db, group, expense, body)
@@ -86,7 +83,7 @@ def update_expense(group_id: int, expense_id: int, body: ExpenseIn, db: Session 
 
 
 @router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_expense(group_id: int, expense_id: int, db: Session = Depends(get_db)):
+def delete_expense(group_id: int, expense_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     db.delete(_get_expense_or_404(db, group, expense_id))
     db.commit()

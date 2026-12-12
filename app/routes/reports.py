@@ -4,10 +4,9 @@ import csv
 import io
 import re
 
-from fastapi import APIRouter, Depends, Response
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Response
 
-from app.database import get_db
+from app.database import DbSession
 from app.models import Group
 from app.routes.common import get_group_or_404, member_names
 from app.schemas import (
@@ -84,23 +83,21 @@ def _settle_up(group: Group) -> SettleUpOut:
 
 
 @router.get("/balances", response_model=BalancesOut)
-def get_balances(group_id: int, db: Session = Depends(get_db)):
+def get_balances(group_id: int, db: DbSession):
     return _balances(get_group_or_404(db, group_id))
 
 
 @router.get("/settle-up", response_model=SettleUpOut)
-def get_settle_up(group_id: int, db: Session = Depends(get_db)):
+def get_settle_up(group_id: int, db: DbSession):
     return _settle_up(get_group_or_404(db, group_id))
 
 
 @router.get("/summary", response_model=SummaryOut)
-def get_summary(group_id: int, db: Session = Depends(get_db)):
+def get_summary(group_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     s = compute_summary(group)
     spender = (
-        MemberOut(id=s.biggest_spender_id, name=s.biggest_spender_name)
-        if s.biggest_spender_id is not None
-        else None
+        MemberOut(id=s.biggest_spender_id, name=s.biggest_spender_name) if s.biggest_spender_id is not None else None
     )
     return SummaryOut(
         group_id=group.id,
@@ -111,10 +108,7 @@ def get_summary(group_id: int, db: Session = Depends(get_db)):
         per_person_cents=s.per_person_cents,
         per_person=format_cents(s.per_person_cents),
         expense_count=s.expense_count,
-        by_category=[
-            CategoryTotal(category=c, total_cents=v, total=format_cents(v))
-            for c, v in s.by_category.items()
-        ],
+        by_category=[CategoryTotal(category=c, total_cents=v, total=format_cents(v)) for c, v in s.by_category.items()],
         biggest_spender=spender,
         biggest_spender_paid_cents=s.biggest_spender_paid_cents,
         biggest_spender_paid=format_cents(s.biggest_spender_paid_cents),
@@ -145,27 +139,39 @@ def _csv_response(rows: list[list[str]], filename: str) -> Response:
 
 
 @router.get("/export/balances.csv")
-def export_balances(group_id: int, db: Session = Depends(get_db)):
+def export_balances(group_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     data = _balances(group)
-    rows = [["member", "paid", "share_of_expenses", "settlements_sent", "settlements_received",
-             "net_balance", "status", "currency"]]
+    rows = [
+        [
+            "member",
+            "paid",
+            "share_of_expenses",
+            "settlements_sent",
+            "settlements_received",
+            "net_balance",
+            "status",
+            "currency",
+        ]
+    ]
     for b in data.balances:
-        rows.append([
-            _csv_text(b.name),
-            format_cents(b.paid_cents),
-            format_cents(b.owed_cents),
-            format_cents(b.settlements_sent_cents),
-            format_cents(b.settlements_received_cents),
-            b.net,
-            b.status,
-            group.currency,
-        ])
+        rows.append(
+            [
+                _csv_text(b.name),
+                format_cents(b.paid_cents),
+                format_cents(b.owed_cents),
+                format_cents(b.settlements_sent_cents),
+                format_cents(b.settlements_received_cents),
+                b.net,
+                b.status,
+                group.currency,
+            ]
+        )
     return _csv_response(rows, f"{_slug(group.name)}-balances.csv")
 
 
 @router.get("/export/settle-up.csv")
-def export_settle_up(group_id: int, db: Session = Depends(get_db)):
+def export_settle_up(group_id: int, db: DbSession):
     group = get_group_or_404(db, group_id)
     plan = _settle_up(group)
     rows = [["from", "to", "amount", "currency", "instruction"]]

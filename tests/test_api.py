@@ -46,7 +46,10 @@ def test_create_group_defaults_to_inr_without_members(client):
 
 
 def test_list_groups_with_counts(client, trip):
-    client.post(f"/api/groups/{trip['id']}/expenses", json=expense(trip["ids"]["Asha"], "10", [{"member_id": trip["ids"]["Ben"]}]))
+    client.post(
+        f"/api/groups/{trip['id']}/expenses",
+        json=expense(trip["ids"]["Asha"], "10", [{"member_id": trip["ids"]["Ben"]}]),
+    )
     client.post("/api/groups", json={"name": "Second"})
     groups = client.get("/api/groups").json()
     assert [g["name"] for g in groups] == ["Second", "Test trip"]  # newest first
@@ -95,7 +98,12 @@ def test_group_not_found(client):
         assert r.json()["detail"] == "Group 999 not found."
     assert client.post("/api/groups/999/members", json={"name": "X"}).status_code == 404
     assert client.post("/api/groups/999/expenses", json=expense(1, "1", [{"member_id": 1}])).status_code == 404
-    assert client.post("/api/groups/999/settlements", json={"from_member_id": 1, "to_member_id": 2, "amount": "1"}).status_code == 404
+    assert (
+        client.post(
+            "/api/groups/999/settlements", json={"from_member_id": 1, "to_member_id": 2, "amount": "1"}
+        ).status_code
+        == 404
+    )
 
 
 def test_non_integer_group_id_is_422(client):
@@ -105,7 +113,10 @@ def test_non_integer_group_id_is_422(client):
 def test_delete_group_removes_everything(client, trip):
     gid, ids = trip["id"], trip["ids"]
     client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "40", [{"member_id": ids["Ben"]}]))
-    client.post(f"/api/groups/{gid}/settlements", json={"from_member_id": ids["Ben"], "to_member_id": ids["Asha"], "amount": "10"})
+    client.post(
+        f"/api/groups/{gid}/settlements",
+        json={"from_member_id": ids["Ben"], "to_member_id": ids["Asha"], "amount": "10"},
+    )
     assert client.delete(f"/api/groups/{gid}").status_code == 204
     assert client.get(f"/api/groups/{gid}").status_code == 404
     assert client.get("/api/groups").json() == []
@@ -164,7 +175,10 @@ def test_remove_unknown_member(client, trip):
 def test_remove_member_used_in_expense_or_settlement(client, trip):
     gid, ids = trip["id"], trip["ids"]
     client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "30", [{"member_id": ids["Ben"]}]))
-    client.post(f"/api/groups/{gid}/settlements", json={"from_member_id": ids["Chen"], "to_member_id": ids["Dev"], "amount": "5"})
+    client.post(
+        f"/api/groups/{gid}/settlements",
+        json={"from_member_id": ids["Chen"], "to_member_id": ids["Dev"], "amount": "5"},
+    )
     for name in ("Asha", "Ben", "Chen", "Dev"):  # payer, participant, settlement from, settlement to
         r = client.delete(f"/api/groups/{gid}/members/{ids[name]}")
         assert r.status_code == 409, name
@@ -176,21 +190,35 @@ def test_remove_member_used_in_expense_or_settlement(client, trip):
 
 def test_create_equal_expense(client, trip):
     gid, ids = trip["id"], trip["ids"]
-    body = expense(ids["Asha"], "100", [{"member_id": ids["Asha"]}, {"member_id": ids["Ben"]}, {"member_id": ids["Chen"]}],
-                   description="Dinner", category="food")
+    body = expense(
+        ids["Asha"],
+        "100",
+        [{"member_id": ids["Asha"]}, {"member_id": ids["Ben"]}, {"member_id": ids["Chen"]}],
+        description="Dinner",
+        category="food",
+    )
     r = client.post(f"/api/groups/{gid}/expenses", json=body)
     assert r.status_code == 201
     x = r.json()
     assert x["amount_cents"] == 10000 and x["amount"] == "100.00"
     assert x["payer_name"] == "Asha" and x["split_type"] == "equal"
-    assert [(s["member_name"], s["share_cents"]) for s in x["splits"]] == [("Asha", 3334), ("Ben", 3333), ("Chen", 3333)]
+    assert [(s["member_name"], s["share_cents"]) for s in x["splits"]] == [
+        ("Asha", 3334),
+        ("Ben", 3333),
+        ("Chen", 3333),
+    ]
     assert balances_by_name(client, gid) == {"Asha": 6666, "Ben": -3333, "Chen": -3333, "Dev": 0}
 
 
 def test_create_exact_expense(client, trip):
     gid, ids = trip["id"], trip["ids"]
-    body = expense(ids["Ben"], 75.5, [{"member_id": ids["Asha"], "amount": "50.5"}, {"member_id": ids["Dev"], "amount": 25}],
-                   split_type="exact", category="travel")
+    body = expense(
+        ids["Ben"],
+        75.5,
+        [{"member_id": ids["Asha"], "amount": "50.5"}, {"member_id": ids["Dev"], "amount": 25}],
+        split_type="exact",
+        category="travel",
+    )
     x = client.post(f"/api/groups/{gid}/expenses", json=body).json()
     assert [(s["member_name"], s["share"]) for s in x["splits"]] == [("Asha", "50.50"), ("Dev", "25.00")]
     assert balances_by_name(client, gid) == {"Asha": -5050, "Ben": 7550, "Chen": 0, "Dev": -2500}
@@ -198,10 +226,18 @@ def test_create_exact_expense(client, trip):
 
 def test_create_percent_expense(client, trip):
     gid, ids = trip["id"], trip["ids"]
-    body = expense(ids["Chen"], "200", [{"member_id": ids["Asha"], "percent": "25"}, {"member_id": ids["Chen"], "percent": 75}],
-                   split_type="percent", category="stay")
+    body = expense(
+        ids["Chen"],
+        "200",
+        [{"member_id": ids["Asha"], "percent": "25"}, {"member_id": ids["Chen"], "percent": 75}],
+        split_type="percent",
+        category="stay",
+    )
     x = client.post(f"/api/groups/{gid}/expenses", json=body).json()
-    assert [(s["member_name"], s["share_cents"], s["percent"]) for s in x["splits"]] == [("Asha", 5000, "25.00"), ("Chen", 15000, "75.00")]
+    assert [(s["member_name"], s["share_cents"], s["percent"]) for s in x["splits"]] == [
+        ("Asha", 5000, "25.00"),
+        ("Chen", 15000, "75.00"),
+    ]
 
 
 def test_expense_date_defaults_to_today(client, trip):
@@ -215,8 +251,12 @@ def test_expense_date_defaults_to_today(client, trip):
 
 def test_list_and_get_expenses(client, trip):
     gid, ids = trip["id"], trip["ids"]
-    a = client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "10", [{"member_id": ids["Ben"]}], date="2026-01-01")).json()
-    b = client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "20", [{"member_id": ids["Ben"]}], date="2026-01-05")).json()
+    a = client.post(
+        f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "10", [{"member_id": ids["Ben"]}], date="2026-01-01")
+    ).json()
+    b = client.post(
+        f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "20", [{"member_id": ids["Ben"]}], date="2026-01-05")
+    ).json()
     listed = client.get(f"/api/groups/{gid}/expenses").json()
     assert [x["id"] for x in listed] == [b["id"], a["id"]]  # newest date first
     assert client.get(f"/api/groups/{gid}/expenses/{a['id']}").json() == a
@@ -228,18 +268,32 @@ def test_get_expense_not_found_or_wrong_group(client, trip):
     other = client.post("/api/groups", json={"name": "Other"}).json()["id"]
     assert client.get(f"/api/groups/{gid}/expenses/999").status_code == 404
     assert client.get(f"/api/groups/{other}/expenses/{x['id']}").status_code == 404
-    assert client.put(f"/api/groups/{gid}/expenses/999", json=expense(ids["Asha"], "1", [{"member_id": ids["Ben"]}])).status_code == 404
+    assert (
+        client.put(
+            f"/api/groups/{gid}/expenses/999", json=expense(ids["Asha"], "1", [{"member_id": ids["Ben"]}])
+        ).status_code
+        == 404
+    )
     assert client.delete(f"/api/groups/{gid}/expenses/999").status_code == 404
     assert client.delete(f"/api/groups/{other}/expenses/{x['id']}").status_code == 404
 
 
 def test_edit_expense_updates_balances(client, trip):
     gid, ids = trip["id"], trip["ids"]
-    x = client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "90", [{"member_id": m} for m in (ids["Asha"], ids["Ben"], ids["Chen"])])).json()
+    x = client.post(
+        f"/api/groups/{gid}/expenses",
+        json=expense(ids["Asha"], "90", [{"member_id": m} for m in (ids["Asha"], ids["Ben"], ids["Chen"])]),
+    ).json()
     assert balances_by_name(client, gid)["Asha"] == 6000
     # Change payer, amount, split type and participants (including the same member again).
-    body = expense(ids["Dev"], "50", [{"member_id": ids["Asha"], "amount": "20"}, {"member_id": ids["Dev"], "amount": "30"}],
-                   split_type="exact", description="Edited", category="fun")
+    body = expense(
+        ids["Dev"],
+        "50",
+        [{"member_id": ids["Asha"], "amount": "20"}, {"member_id": ids["Dev"], "amount": "30"}],
+        split_type="exact",
+        description="Edited",
+        category="fun",
+    )
     r = client.put(f"/api/groups/{gid}/expenses/{x['id']}", json=body)
     assert r.status_code == 200
     updated = r.json()
@@ -296,15 +350,48 @@ def test_create_expense_business_rule_errors(client, trip):
         (expense(outsider, "10", [{"member_id": ids["Ben"]}]), "Payer"),
         (expense(ids["Asha"], "10", [{"member_id": outsider}]), "not members of this group"),
         (expense(ids["Asha"], "10", [{"member_id": ids["Ben"]}, {"member_id": ids["Ben"]}]), "only once"),
-        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "amount": "4"}, {"member_id": ids["Chen"], "amount": "5"}], split_type="exact"),
-         "add up to 9.00 but the expense total is 10.00"),
+        (
+            expense(
+                ids["Asha"],
+                "10",
+                [{"member_id": ids["Ben"], "amount": "4"}, {"member_id": ids["Chen"], "amount": "5"}],
+                split_type="exact",
+            ),
+            "add up to 9.00 but the expense total is 10.00",
+        ),
         (expense(ids["Asha"], "10", [{"member_id": ids["Ben"]}], split_type="exact"), "enter an amount for Ben"),
-        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "percent": "60"}, {"member_id": ids["Chen"], "percent": "30"}], split_type="percent"),
-         "must add up to 100"),
-        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "percent": "101"}], split_type="percent"), "less than or equal to 100"),
+        (
+            expense(
+                ids["Asha"],
+                "10",
+                [{"member_id": ids["Ben"], "percent": "60"}, {"member_id": ids["Chen"], "percent": "30"}],
+                split_type="percent",
+            ),
+            "must add up to 100",
+        ),
+        (
+            expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "percent": "101"}], split_type="percent"),
+            "less than or equal to 100",
+        ),
         (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "amount": "-1"}], split_type="exact"), "greater than 0"),
-        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "amount": "0"}, {"member_id": ids["Chen"], "amount": "10"}], split_type="exact"), "greater than 0"),
-        (expense(ids["Asha"], "10", [{"member_id": ids["Ben"], "percent": "0"}, {"member_id": ids["Chen"], "percent": "100"}], split_type="percent"), "greater than 0"),
+        (
+            expense(
+                ids["Asha"],
+                "10",
+                [{"member_id": ids["Ben"], "amount": "0"}, {"member_id": ids["Chen"], "amount": "10"}],
+                split_type="exact",
+            ),
+            "greater than 0",
+        ),
+        (
+            expense(
+                ids["Asha"],
+                "10",
+                [{"member_id": ids["Ben"], "percent": "0"}, {"member_id": ids["Chen"], "percent": "100"}],
+                split_type="percent",
+            ),
+            "greater than 0",
+        ),
     ]
     for body, fragment in cases:
         r = client.post(f"/api/groups/{gid}/expenses", json=body)
@@ -326,7 +413,10 @@ def test_exact_split_accepts_one_cent_rounding(client, trip):
 
 def test_balances_statuses(client, trip):
     gid, ids = trip["id"], trip["ids"]
-    client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "20", [{"member_id": ids["Asha"]}, {"member_id": ids["Ben"]}]))
+    client.post(
+        f"/api/groups/{gid}/expenses",
+        json=expense(ids["Asha"], "20", [{"member_id": ids["Asha"]}, {"member_id": ids["Ben"]}]),
+    )
     data = client.get(f"/api/groups/{gid}/balances").json()
     rows = {b["name"]: b for b in data["balances"]}
     assert data["currency"] == "EUR" and data["sum_cents"] == 0
@@ -344,9 +434,16 @@ def test_settle_up_text_and_full_settlement(client, trip):
     plan = client.get(f"/api/groups/{gid}/settle-up").json()
     # Asha +700, Ben -100, Chen -300, Dev -300.
     assert plan["payment_count"] == 3 and plan["currency"] == "EUR"
-    assert [p["text"] for p in plan["payments"]] == ["Chen pays Asha 300.00", "Dev pays Asha 300.00", "Ben pays Asha 100.00"]
+    assert [p["text"] for p in plan["payments"]] == [
+        "Chen pays Asha 300.00",
+        "Dev pays Asha 300.00",
+        "Ben pays Asha 100.00",
+    ]
     for p in plan["payments"]:
-        r = client.post(f"/api/groups/{gid}/settlements", json={"from_member_id": p["from_member_id"], "to_member_id": p["to_member_id"], "amount": p["amount"]})
+        r = client.post(
+            f"/api/groups/{gid}/settlements",
+            json={"from_member_id": p["from_member_id"], "to_member_id": p["to_member_id"], "amount": p["amount"]},
+        )
         assert r.status_code == 201
     assert set(balances_by_name(client, gid).values()) == {0}
     assert client.get(f"/api/groups/{gid}/settle-up").json()["payments"] == []
@@ -386,7 +483,16 @@ def test_settle_up_exact_method_reported(client):
 def test_settlement_crud_and_balances(client, trip):
     gid, ids = trip["id"], trip["ids"]
     client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "50", [{"member_id": ids["Ben"]}]))
-    r = client.post(f"/api/groups/{gid}/settlements", json={"from_member_id": ids["Ben"], "to_member_id": ids["Asha"], "amount": "20", "note": "cash", "date": "2026-01-15"})
+    r = client.post(
+        f"/api/groups/{gid}/settlements",
+        json={
+            "from_member_id": ids["Ben"],
+            "to_member_id": ids["Asha"],
+            "amount": "20",
+            "note": "cash",
+            "date": "2026-01-15",
+        },
+    )
     assert r.status_code == 201
     s = r.json()
     assert s["from_name"] == "Ben" and s["to_name"] == "Asha" and s["amount"] == "20.00" and s["note"] == "cash"
@@ -418,7 +524,10 @@ def test_settlement_invalid(client, trip):
 
 def test_settlement_in_other_group_not_found(client, trip):
     gid, ids = trip["id"], trip["ids"]
-    s = client.post(f"/api/groups/{gid}/settlements", json={"from_member_id": ids["Ben"], "to_member_id": ids["Asha"], "amount": "5"}).json()
+    s = client.post(
+        f"/api/groups/{gid}/settlements",
+        json={"from_member_id": ids["Ben"], "to_member_id": ids["Asha"], "amount": "5"},
+    ).json()
     other = client.post("/api/groups", json={"name": "Other"}).json()["id"]
     assert client.delete(f"/api/groups/{other}/settlements/{s['id']}").status_code == 404
 
@@ -436,7 +545,13 @@ def test_summary(client, trip):
     assert s["total_cents"] == 25001 and s["total"] == "250.01"
     assert s["member_count"] == 4 and s["per_person_cents"] == 6250  # 62.5025 rounds to 62.50
     assert s["expense_count"] == 3
-    assert {c["category"]: c["total_cents"] for c in s["by_category"]} == {"food": 15000, "travel": 10001, "stay": 0, "fun": 0, "other": 0}
+    assert {c["category"]: c["total_cents"] for c in s["by_category"]} == {
+        "food": 15000,
+        "travel": 10001,
+        "stay": 0,
+        "fun": 0,
+        "other": 0,
+    }
     assert s["biggest_spender"]["name"] == "Chen" and s["biggest_spender_paid"] == "100.01"
 
 
@@ -470,7 +585,16 @@ def test_export_balances_csv(client, trip):
     assert r.headers["content-type"].startswith("text/csv")
     assert 'filename="test-trip-balances.csv"' in r.headers["content-disposition"]
     rows = read_csv(r)
-    assert rows[0] == ["member", "paid", "share_of_expenses", "settlements_sent", "settlements_received", "net_balance", "status", "currency"]
+    assert rows[0] == [
+        "member",
+        "paid",
+        "share_of_expenses",
+        "settlements_sent",
+        "settlements_received",
+        "net_balance",
+        "status",
+        "currency",
+    ]
     assert rows[1] == ["Asha", "30.00", "0.00", "0.00", "0.00", "30.00", "gets back", "EUR"]
     assert rows[2][5] == "-30.00" and rows[2][6] == "owes"
     assert len(rows) == 5
@@ -481,16 +605,21 @@ def test_export_settle_up_csv(client, trip):
     client.post(f"/api/groups/{gid}/expenses", json=expense(ids["Asha"], "30", [{"member_id": ids["Ben"]}]))
     r = client.get(f"/api/groups/{gid}/export/settle-up.csv")
     assert 'filename="test-trip-settle-up.csv"' in r.headers["content-disposition"]
-    assert read_csv(r) == [["from", "to", "amount", "currency", "instruction"], ["Ben", "Asha", "30.00", "EUR", "Ben pays Asha 30.00"]]
+    assert read_csv(r) == [
+        ["from", "to", "amount", "currency", "instruction"],
+        ["Ben", "Asha", "30.00", "EUR", "Ben pays Asha 30.00"],
+    ]
 
 
 def test_export_csv_neutralises_formulas(client):
-    g = client.post("/api/groups", json={"name": "Evil", "members": ['=HYPERLINK("http://x")', "+Bob", "@Cy", "-Dee", "Ed"]}).json()
+    g = client.post(
+        "/api/groups", json={"name": "Evil", "members": ['=HYPERLINK("http://x")', "+Bob", "@Cy", "-Dee", "Ed"]}
+    ).json()
     gid = g["id"]
     m = [x["id"] for x in g["members"]]
     client.post(f"/api/groups/{gid}/expenses", json=expense(m[4], "40", [{"member_id": i} for i in m[:4]]))
     balance_rows = read_csv(client.get(f"/api/groups/{gid}/export/balances.csv"))
-    assert [r[0] for r in balance_rows[1:]] == ["'=HYPERLINK(\"http://x\")", "'+Bob", "'@Cy", "'-Dee", "Ed"]
+    assert [r[0] for r in balance_rows[1:]] == ['\'=HYPERLINK("http://x")', "'+Bob", "'@Cy", "'-Dee", "Ed"]
     assert balance_rows[1][5] == "-10.00"  # numbers are left alone
     plan_rows = read_csv(client.get(f"/api/groups/{gid}/export/settle-up.csv"))
     assert all(r[0].startswith("'") and r[4].startswith("'") for r in plan_rows[1:])

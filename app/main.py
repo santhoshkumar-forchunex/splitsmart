@@ -21,8 +21,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="SplitSmart",
-    description="Smart trip expense splitter: record shared expenses and settle up "
-    "with the fewest payments.",
+    description="Smart trip expense splitter: record shared expenses and settle up with the fewest payments.",
     version="1.0.0",
     lifespan=lifespan,
 )

@@ -125,7 +125,8 @@ python scripts/real_check.py
 | `tests/test_frontend.py` (app.js ↔ index.html ids, form fields, API paths) | 3 | all passed |
 | **Total** | **258** | **258 passed, 0 failed** |
 | Coverage (`pytest --cov=app`) | | **99 %** (only the production `get_db` body is not covered; tests override it) |
-| Real check (`scripts/real_check.py`, live uvicorn) | 59 checks | **59/59 passed** |
+| Real check (`scripts/real_check.py`, live uvicorn + headless Edge) | 65 checks | **65/65 passed** |
+| Lint (`ruff check`, rules E F W B I UP SIM) and `ruff format --check` | | **clean** |
 
 Required edge cases are covered: everyone even, one payer for all, 100/3 rounding, circular
 debts A→B→C→A, 8 members, plus greedy-not-minimal, > 8 members, and unbalanced input.
@@ -152,7 +153,8 @@ Every feature in KICKOFF.md is present. These problems were found:
 
 | # | Fix | Verified by |
 |---|-----|-------------|
-| 1 | `reports._csv_text` prefixes user text starting with `= + - @ 	 ` with `'`; numbers are untouched | `test_export_csv_neutralises_formulas` |
+| 1 | `reports._csv_text` prefixes user text starting with `= + - @ 	 
+` with `'`; numbers are untouched | `test_export_csv_neutralises_formulas` |
 | 2 | Exact amounts and percentages must be > 0 (schema `gt=0` and service check, clear message) | new unit cases (`-1`, `0`, `0.00`, `0 %`) and API cases |
 | 3 | Settle-up note for > 8 members now says it is a greedy plan, without claiming it is minimal | code review (UI text only) |
 | 4 | `add_member` catches `IntegrityError` → rollback → 409 | `test_add_member_race_returns_409_not_500` (simulated race) |
@@ -175,6 +177,17 @@ correctly, no error banner), and a re-read of the iteration 1 changes.
 | 2 | Docs | Iteration 1 #8 said the report was updated, but the time table (section 10) was still open. |
 | 3 | Code smell (lint) | 16 × B008: `db: Session = Depends(get_db)` in parameter defaults (FastAPI now recommends `Annotated` dependencies); 2 × B905 `zip()` without `strict=`; 1 × UP017 `timezone.utc`; 59 lines over 120 characters. No unused imports or undefined names. The project has no lint config, so none of this is checked repeatably. |
 | 4 | Weak check | The real check does not cover the "> 0 split amount" rule or the frontend at all: it would pass even if the page failed to render. |
+
+### Iteration 2 – Fixes and results
+
+| # | Fix | Verified by |
+|---|-----|-------------|
+| 1 | The expense form's live indicator turns red with "Each amount must be greater than 0. Clear the box for members who owe nothing." for any 0 exact amount or 0 % | code review; `node --check`; the API still rejects it (tested) |
+| 2 | Time table completed (section 10) | – |
+| 3 | `DbSession = Annotated[Session, Depends(get_db)]` used by every route; `zip(..., strict=True)`; `datetime.UTC`; `ruff.toml` added (line length 120); code formatted with `ruff format`; `ruff` added to `requirements-dev.txt` | `ruff check` → "All checks passed!", `ruff format --check` clean, all tests pass |
+| 4 | Real check: new "exact amount of 0 → 422" case and a **headless-browser render check** (Edge/Chrome `--dump-dom`: 4 plan lines, 12 expense rows, green/red balances, total, no error banner; skipped if no browser) | real check 65/65 |
+
+**Results:** 258 tests passed, 0 failed; coverage 99 %; lint clean; real check 65/65 passed.
 ## 8. Decisions and assumptions
 
 From [DECISIONS.md](DECISIONS.md):

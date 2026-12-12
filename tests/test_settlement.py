@@ -41,7 +41,7 @@ def brute_force_min(balances):
         first, rest = items[0], items[1:]
         for part in partitions(rest):
             for i in range(len(part)):
-                yield part[:i] + [[first] + part[i]] + part[i + 1:]
+                yield part[:i] + [[first] + part[i]] + part[i + 1 :]
             yield [[first]] + part
 
     best = 0
@@ -73,8 +73,9 @@ def test_one_payer_for_all():
 
 
 def test_rounding_100_divided_by_3():
-    shares = compute_shares(10000, "equal", [SplitRequest(1), SplitRequest(2), SplitRequest(3)],
-                            {1: "A", 2: "B", 3: "C"})
+    shares = compute_shares(
+        10000, "equal", [SplitRequest(1), SplitRequest(2), SplitRequest(3)], {1: "A", 2: "B", 3: "C"}
+    )
     assert [s.share_cents for s in shares] == [3334, 3333, 3333]
     assert sum(s.share_cents for s in shares) == 10000
     # Member 1 paid 100.00.

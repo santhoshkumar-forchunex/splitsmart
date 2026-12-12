@@ -31,9 +31,7 @@ class StrictModel(BaseModel):
 class GroupCreate(StrictModel):
     name: str = Field(min_length=1, max_length=100)
     currency: str = Field(default="INR", pattern=r"^[A-Za-z]{3}$")
-    members: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(
-        default_factory=list, max_length=50
-    )
+    members: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(default_factory=list, max_length=50)
 
     @field_validator("currency")
     @classmethod

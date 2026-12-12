@@ -448,6 +448,8 @@ function readSplitInputs() {
   return $("#split-rows").dataset.type === splitType() ? out : {};
 }
 
+const ZERO_SHARE_MESSAGE = "Each amount must be greater than 0. Clear the box for members who owe nothing.";
+
 function updateSplitStatus() {
   const status = $("#split-status");
   const type = splitType();
@@ -465,6 +467,7 @@ function updateSplitStatus() {
     const filled = inputs.filter((i) => i.value.trim() !== "");
     const cents = filled.map((i) => parseCents(i.value));
     if (cents.some(Number.isNaN)) { text = "Amounts must be numbers with at most 2 decimals."; }
+    else if (cents.some((c) => c === 0)) { text = ZERO_SHARE_MESSAGE; }
     else {
       const sum = cents.reduce((a, b) => a + b, 0);
       if (Number.isNaN(total)) text = `Assigned ${fmt(sum)}. Enter the total amount above.`;
@@ -478,6 +481,7 @@ function updateSplitStatus() {
     const filled = inputs.filter((i) => i.value.trim() !== "");
     const bps = filled.map((i) => parseCents(i.value));
     if (bps.some(Number.isNaN)) { text = "Percentages must be numbers with at most 2 decimals."; }
+    else if (bps.some((b) => b === 0)) { text = ZERO_SHARE_MESSAGE; }
     else {
       const sum = bps.reduce((a, b) => a + b, 0);
       ok = filled.length > 0 && Math.abs(10000 - sum) <= 1;

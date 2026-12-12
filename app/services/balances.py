@@ -32,10 +32,7 @@ def compute_balances(group: Group) -> list[MemberBalance]:
     for s in group.settlements:
         sent[s.from_member_id] += s.amount_cents
         received[s.to_member_id] += s.amount_cents
-    return [
-        MemberBalance(m.id, m.name, paid[m.id], owed[m.id], sent[m.id], received[m.id])
-        for m in group.members
-    ]
+    return [MemberBalance(m.id, m.name, paid[m.id], owed[m.id], sent[m.id], received[m.id]) for m in group.members]
 
 
 def net_balances(group: Group) -> dict[int, int]:

@@ -49,14 +49,16 @@ environment variable to use another file.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                         # 250+ unit and API tests
+pytest                         # 258 unit, API and frontend-consistency tests
 pytest --cov=app               # with coverage
+ruff check . && ruff format --check .   # lint and formatting
 python scripts/real_check.py   # starts a real server, calls every endpoint, stops it
 ```
 
 `scripts/real_check.py` uses a throw-away `realcheck.db`, checks the demo trip against a
-hand calculation, confirms that the balances sum to exactly 0, and exits with code 0 when
-every check passes. Its last output is in [docs/real_check_output.txt](docs/real_check_output.txt).
+hand calculation, confirms that the balances sum to exactly 0, loads the page in headless
+Edge/Chrome (skipped if neither is installed) to check what it renders, and exits with
+code 0 when every check passes. Its last output is in [docs/real_check_output.txt](docs/real_check_output.txt).
 
 ## Project structure
 

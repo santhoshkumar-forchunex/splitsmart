@@ -67,9 +67,7 @@ def compute_shares(
 
 def _equal(amount_cents: int, splits: list[SplitRequest]) -> list[Share]:
     base, remainder = divmod(amount_cents, len(splits))
-    return [
-        Share(s.member_id, base + (1 if i < remainder else 0)) for i, s in enumerate(splits)
-    ]
+    return [Share(s.member_id, base + (1 if i < remainder else 0)) for i, s in enumerate(splits)]
 
 
 def _exact(amount_cents: int, splits: list[SplitRequest], names: dict[int, str]) -> list[Share]:
@@ -85,9 +83,7 @@ def _exact(amount_cents: int, splits: list[SplitRequest], names: dict[int, str])
         try:
             cents.append(to_cents(s.amount))
         except ValueError:
-            raise SplitError(
-                f"Exact split: the amount for {names[s.member_id]} can have at most 2 decimals."
-            ) from None
+            raise SplitError(f"Exact split: the amount for {names[s.member_id]} can have at most 2 decimals.") from None
 
     total = sum(cents)
     diff = amount_cents - total
@@ -100,7 +96,7 @@ def _exact(amount_cents: int, splits: list[SplitRequest], names: dict[int, str])
         # Absorb the 1-cent rounding difference in the largest share (lowest id on a tie).
         largest = max(range(len(cents)), key=lambda i: (cents[i], -i))
         cents[largest] += diff
-    return [Share(s.member_id, c) for s, c in zip(splits, cents)]
+    return [Share(s.member_id, c) for s, c in zip(splits, cents, strict=True)]
 
 
 def _percent(amount_cents: int, splits: list[SplitRequest], names: dict[int, str]) -> list[Share]:
@@ -110,8 +106,7 @@ def _percent(amount_cents: int, splits: list[SplitRequest], names: dict[int, str
             raise SplitError(f"Percent split: enter a percentage for {names[s.member_id]}.")
         if s.percent <= 0 or s.percent > 100:
             raise SplitError(
-                f"Percent split: the percentage for {names[s.member_id]} must be more than 0 "
-                "and at most 100."
+                f"Percent split: the percentage for {names[s.member_id]} must be more than 0 and at most 100."
             )
         try:
             bps.append(to_basis_points(s.percent))
@@ -122,9 +117,7 @@ def _percent(amount_cents: int, splits: list[SplitRequest], names: dict[int, str
 
     total_bp = sum(bps)
     if abs(total_bp - FULL_PERCENT_BP) > TOLERANCE_BP:
-        raise SplitError(
-            f"Percentages must add up to 100 but they add up to {format_basis_points(total_bp)}."
-        )
+        raise SplitError(f"Percentages must add up to 100 but they add up to {format_basis_points(total_bp)}.")
 
     # Largest-remainder method: floor every share, then hand out the leftover cents to the
     # shares with the biggest fractional part (lowest member id on a tie). Dividing by the
@@ -139,4 +132,4 @@ def _percent(amount_cents: int, splits: list[SplitRequest], names: dict[int, str
     order = sorted(range(len(bps)), key=lambda i: (-remainders[i], i))
     for i in order[:leftover]:
         floors[i] += 1
-    return [Share(s.member_id, c, bp) for s, c, bp in zip(splits, floors, bps)]
+    return [Share(s.member_id, c, bp) for s, c, bp in zip(splits, floors, bps, strict=True)]

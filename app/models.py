@@ -1,6 +1,6 @@
 """SQLAlchemy models. All money is stored as integer cents, percentages as basis points."""
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     CheckConstraint,
@@ -20,7 +20,7 @@ SPLIT_TYPES = ("equal", "exact", "percent")
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Group(Base):
@@ -63,9 +63,7 @@ class Expense(Base):
     __tablename__ = "expenses"
     __table_args__ = (
         CheckConstraint("amount_cents > 0", name="ck_expense_amount_positive"),
-        CheckConstraint(
-            "category IN ('food','travel','stay','fun','other')", name="ck_expense_category"
-        ),
+        CheckConstraint("category IN ('food','travel','stay','fun','other')", name="ck_expense_category"),
         CheckConstraint("split_type IN ('equal','exact','percent')", name="ck_expense_split"),
         {"sqlite_autoincrement": True},
     )
@@ -95,9 +93,7 @@ class ExpenseShare(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    expense_id: Mapped[int] = mapped_column(
-        ForeignKey("expenses.id", ondelete="CASCADE"), index=True
-    )
+    expense_id: Mapped[int] = mapped_column(ForeignKey("expenses.id", ondelete="CASCADE"), index=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("members.id"))
     share_cents: Mapped[int] = mapped_column(Integer)
     percent_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)

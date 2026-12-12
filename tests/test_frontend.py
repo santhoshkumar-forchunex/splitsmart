@@ -23,7 +23,7 @@ def test_element_ids_used_in_js_exist_in_html():
 
 
 def test_form_fields_used_in_js_exist_in_html():
-    used = set(re.findall(r"\bform\.(\w+)\.value", JS)) | set(re.findall(r'\)\.(\w+)\.value', JS))
+    used = set(re.findall(r"\bform\.(\w+)\.value", JS)) | set(re.findall(r"\)\.(\w+)\.value", JS))
     used -= {"split_type"}  # read via querySelector, not as form.<name>
     defined = set(re.findall(r'\bname="(\w+)"', HTML))
     assert used, "no form fields found - regex broken?"

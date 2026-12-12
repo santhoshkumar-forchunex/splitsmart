@@ -35,6 +35,13 @@ Starting uvicorn app.main:app on port 8799 with database realcheck.db ...
   [PASS] plan is minimal (brute force over all partitions agrees: 4 payments)
   [PASS] applying the plan brings every balance to 0
 
+== Frontend renders the demo (headless browser)
+  [PASS] page shows the 4 settle-up payments
+  [PASS] page shows 12 expense rows
+  [PASS] page shows green/red balances
+  [PASS] page shows the total trip cost
+  [PASS] no error banner on the page
+
 == Summary and CSV export
   [PASS] summary total 116095.00, per person 23219.00
   [PASS] biggest spender Diya (44500.00)
@@ -70,6 +77,7 @@ Starting uvicorn app.main:app on port 8799 with database realcheck.db ...
   [PASS] negative amount -> 422: Input should be greater than 0
   [PASS] exact split not adding up -> 422: Exact amounts add up to 10.00 but the expense total is 100.00 (difference 90.00).
   [PASS] percentages not 100 -> 422: Percentages must add up to 100 but they add up to 60.00.
+  [PASS] exact amount of 0 -> 422: Input should be greater than 0
   [PASS] payer not in group -> 422: Payer (member id 99999) is not a member of this group.
   [PASS] participant not in group -> 422: Member id(s) [99999] are not members of this group.
   [PASS] unknown category -> 422: Input should be 'food', 'travel', 'stay', 'fun' or 'other'
@@ -88,4 +96,4 @@ Starting uvicorn app.main:app on port 8799 with database realcheck.db ...
 
 Server stopped.
 
-REAL CHECK: 59/59 checks passed
+REAL CHECK: 65/65 checks passed
