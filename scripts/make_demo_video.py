@@ -44,7 +44,11 @@ SMALL = os.environ.get("SPLITSMART_VIDEO_SMALL") == "1"
 WIDTH, HEIGHT, FPS, VIDEO_BPS, AUDIO_BPS = (
     (1280, 720, 15, 120_000, 48_000) if SMALL else (1920, 1080, 30, 8_000_000, 128_000)
 )
-NAME = "splitsmart-demo-small" if SMALL else "splitsmart-demo"
+# SPLITSMART_VIDEO_LANG=hi|ta|gu|es|de: narration from scripts/make_voices.py (Meta MMS-TTS clips in
+# SPLITSMART_VOICE_DIR/<lang>/); the subtitles stay in English.
+LANG = os.environ.get("SPLITSMART_VIDEO_LANG", "en")
+VOICE_DIR = Path(os.environ.get("SPLITSMART_VOICE_DIR", ROOT / ".voices"))
+NAME = ("splitsmart-demo-small" if SMALL else "splitsmart-demo") + ("" if LANG == "en" else f"-{LANG}")
 VOICE = os.environ.get("SPLITSMART_VOICE", "Microsoft Zira Desktop")
 PASSWORD = "goademo2026"
 
@@ -187,6 +191,12 @@ END_CARD = """<h1>SplitSmart</h1><p>Planned, built, tested and documented by Cla
 
 def speak_all(work: Path) -> dict[str, tuple[str, float]]:
     """Synthesize every line; returns key -> (base64 WAV, seconds)."""
+    if LANG != "en":
+        work = VOICE_DIR / LANG
+        missing = [k for k in LINES if not (work / f"{k}.wav").exists()]
+        if missing:
+            sys.exit(f"Missing {LANG} clips in {work}: {missing}. Run scripts/make_voices.py first.")
+        return {k: _clip(work / f"{k}.wav") for k in LINES}
     jobs = [{"wav": str(work / f"{k}.wav"), "text": SPOKEN.get(k, t)} for k, t in LINES.items()]
     (work / "jobs.json").write_text(json.dumps(jobs), encoding="utf-8")
     (work / "tts.ps1").write_text(TTS_PS1, encoding="utf-8")
@@ -205,13 +215,13 @@ def speak_all(work: Path) -> dict[str, tuple[str, float]]:
         ],
         check=True,
     )
-    clips = {}
-    for key in LINES:
-        path = work / f"{key}.wav"
-        with wave.open(str(path)) as w:
-            seconds = w.getnframes() / w.getframerate()
-        clips[key] = (base64.b64encode(path.read_bytes()).decode(), seconds)
-    return clips
+    return {k: _clip(work / f"{k}.wav") for k in LINES}
+
+
+def _clip(path: Path) -> tuple[str, float]:
+    with wave.open(str(path)) as w:
+        seconds = w.getnframes() / w.getframerate()
+    return base64.b64encode(path.read_bytes()).decode(), seconds
 
 
 def start_server(work: Path) -> subprocess.Popen:
@@ -491,7 +501,7 @@ def main() -> None:
     srt = "\n".join(
         f"{i}\n{srt_time(a)} --> {srt_time(b)}\n{text}\n" for i, (a, b, text) in enumerate(director.subs, 1)
     )
-    if not SMALL:  # the small copy has the same narration; keep the full version's timings
+    if not SMALL and LANG == "en":  # the small copy has the same narration; keep the full version's timings
         (OUT_DIR / "splitsmart-demo.srt").write_text(srt, encoding="utf-8")
     print(
         f"Saved {video.relative_to(ROOT)} ({video.stat().st_size / 1e6:.1f} MB, "

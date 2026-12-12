@@ -26,3 +26,5 @@ realcheck_*.log
 
 # Demo video (41 MB; rebuild with scripts/make_demo_video.py)
 docs/video/*.mp4
+.venv-voices/
+.voices/

@@ -158,3 +158,9 @@ each heading refers to [HISTORY.md](HISTORY.md). Later entries can replace earli
 56. **The video is shared outside git**: the full-HD MP4 is attached to the GitHub release v2.0.0,
     and a 720p copy under 7 MB (the Drive connector's upload limit) is on Google Drive, viewable
     by anyone with the link. The repository stays small.
+57. **Other languages use Meta's open MMS-TTS voices** (`facebook/mms-tts-hin/tam/guj/spa/deu`,
+    CC BY-NC 4.0), because Windows here has only English voices. `scripts/make_voices.py` speaks
+    the translations in `scripts/narration_translations.json` into `.voices/<lang>/` (git-ignored,
+    separate `.venv-voices`). `make_demo_video.py` with `SPLITSMART_VIDEO_LANG` records one video
+    per language with the same English subtitles. One file with switchable audio tracks would need
+    ffmpeg, so there is one video per language. No real person's voice is imitated.
