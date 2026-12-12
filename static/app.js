@@ -208,42 +208,52 @@ function inviteLink() {
 /** "You" card: who I am in this trip, my balance, my payments. */
 function renderMe() {
   const g = state.group;
-  const body = $("#me-body");
-  if (g.me_member_id === null) {
-    body.replaceChildren(el("p", { class: "muted" },
-      "Which member are you? Click \"This is me\" on your name below, so SplitSmart can show what you owe."));
-    return;
-  }
-  const me = g.members.find((m) => m.id === g.me_member_id);
-  const balance = state.balances.balances.find((b) => b.member_id === me.id);
   const cur = g.currency;
-  const net = balance ? balance.net_cents : 0;
-  const line = net > 0 ? el("span", { class: "pos" }, `you get back ${fmt(net)} ${cur}`)
-    : net < 0 ? el("span", { class: "neg" }, `you owe ${fmt(-net)} ${cur}`)
-      : el("span", {}, "you are settled up");
-  const mine = state.plan.payments.filter((p) => p.from_member_id === me.id || p.to_member_id === me.id);
+  const me = g.members.find((m) => m.id === g.me_member_id) || null;
+  const parts = [];
+  if (me === null) {
+    parts.push(el("p", { class: "muted" },
+      "Which member are you? Click \"This is me\" on your name below, so SplitSmart can show what you owe."));
+  } else {
+    const balance = state.balances.balances.find((b) => b.member_id === me.id);
+    const net = balance ? balance.net_cents : 0;
+    const line = net > 0 ? el("span", { class: "pos" }, `you get back ${fmt(net)} ${cur}`)
+      : net < 0 ? el("span", { class: "neg" }, `you owe ${fmt(-net)} ${cur}`)
+        : el("span", {}, "you are settled up");
+    const mine = state.plan.payments.filter((p) => p.from_member_id === me.id || p.to_member_id === me.id);
+    parts.push(
+      el("p", { class: "me-line" }, `You are ${me.name}: `, line, "."),
+      mine.length
+        ? el("ul", {}, ...mine.map((p) => el("li", {}, p.from_member_id === me.id
+          ? `Pay ${p.to_name} ${fmt(p.amount_cents)} ${cur}`
+          : `${p.from_name} pays you ${fmt(p.amount_cents)} ${cur}`,
+          pendingFor(p) ? el("span", { class: "status pending" }, "awaiting confirmation") : "")))
+        : el("p", { class: "muted small" }, "No payments to make or receive."),
+    );
+  }
+  // Confirmations are shown even before "This is me": an owner confirms for friends without an account.
   const toConfirm = state.settlements.filter((s) => s.can_confirm);
-  const waiting = state.settlements.filter((s) => s.status === "pending" && s.from_member_id === me.id);
-  body.replaceChildren(
-    el("p", { class: "me-line" }, `You are ${me.name}: `, line, "."),
-    mine.length
-      ? el("ul", {}, ...mine.map((p) => el("li", {}, p.from_member_id === me.id
-        ? `Pay ${p.to_name} ${fmt(p.amount_cents)} ${cur}`
-        : `${p.from_name} pays you ${fmt(p.amount_cents)} ${cur}`,
-        pendingFor(p) ? el("span", { class: "status pending" }, "awaiting confirmation") : "")))
-      : el("p", { class: "muted small" }, "No payments to make or receive."),
-    toConfirm.length
-      ? el("div", { class: "confirm-box" },
-        el("p", { class: "small" }, el("strong", {}, "Did you receive this money?")),
-        el("ul", { class: "rows" }, ...toConfirm.map((s) => el("li", {},
-          el("span", {}, `${s.from_name} says they paid ${s.to_name} `, el("span", { class: "amount" }, `${s.amount} ${cur}`)),
-          decisionButtons(s)))))
-      : "",
-    waiting.length
-      ? el("p", { class: "muted small" },
-        `${waiting.length} of your payment${waiting.length === 1 ? " is" : "s are"} waiting for the receiver to confirm.`)
-      : "",
-  );
+  const forMe = toConfirm.filter((s) => me && s.to_member_id === me.id);
+  const forOthers = toConfirm.filter((s) => !(me && s.to_member_id === me.id));
+  if (forMe.length) parts.push(confirmBox("Did you receive this money?", forMe, cur));
+  if (forOthers.length) {
+    parts.push(confirmBox("As trip owner, confirm for friends without an account: did they receive this money?",
+      forOthers, cur));
+  }
+  const waiting = me ? state.settlements.filter((s) => s.status === "pending" && s.from_member_id === me.id) : [];
+  if (waiting.length) {
+    parts.push(el("p", { class: "muted small" },
+      `${waiting.length} of your payment${waiting.length === 1 ? " is" : "s are"} waiting for the receiver to confirm.`));
+  }
+  $("#me-body").replaceChildren(...parts);
+}
+
+function confirmBox(question, settlements, cur) {
+  return el("div", { class: "confirm-box" },
+    el("p", { class: "small" }, el("strong", {}, question)),
+    el("ul", { class: "rows" }, ...settlements.map((s) => el("li", {},
+      el("span", {}, `${s.from_name} says they paid ${s.to_name} `, el("span", { class: "amount" }, `${s.amount} ${cur}`)),
+      decisionButtons(s)))));
 }
 
 /** A pending payment that matches a settle-up line (same people), if any. */

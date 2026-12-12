@@ -25,3 +25,23 @@ I reviewed the Level 2 diff (`git diff 9fcf21b~1..HEAD`), the new screenshots an
 | 6 | Logout reloads the page (nothing of the last user stays). The login screen opens on "Log in" when it appears, never switching a tab the user already picked. | E2E (same test): log-in form visible, no trip name in the page |
 
 Results: **333 passed** (was 327), real check **93/93**, ruff clean.
+
+## Level 2 – Iteration 2 – Findings
+
+| # | Area | Finding | Impact |
+|---|---|---|---|
+| 1 | Migrations | The `downgrade()` functions of migrations 0002–0004 were never run by a test. (A manual probe showed they work.) | A broken rollback would only show up during an incident. |
+| 2 | UI / payments | An owner who has not pressed "This is me" (an organiser who is not travelling) never saw confirmation requests in the "You" card: it stopped at "Which member are you?". The Confirm button was only in the payments list. | Payments to friends without an account could stay pending unnoticed. |
+| 3 | UI / payments | When the owner confirms for a friend without an account, the card asked "Did you receive this money?", but the owner did not receive it. | Misleading question on a money decision. |
+
+Checked and fine: deleting or reloading a demo trip removes its history (database cascade). Downgrading to before upgrade 3 drops payment status: that older code counts every payment, so a re-upgrade marks them all confirmed. This is the documented meaning (DECISIONS 32), not data loss.
+
+## Level 2 – Iteration 2 – Fixes and results
+
+| # | Fix | Test |
+|---|---|---|
+| 1 | Test: Level-1 database → head → down to 0003, 0002, 0001 → head again. The schema matches the models and the Level-1 data is intact. | `test_downgrade_and_upgrade_again` |
+| 2 | The "You" card always lists the confirmations waiting for the user, also before "This is me". | E2E `test_owner_without_member_confirms_for_offline_friend` |
+| 3 | Two separate boxes: "Did you receive this money?" for my own payments, and "As trip owner, confirm for friends without an account: did they receive this money?" for the others. | Same E2E test (checks both texts) |
+
+Results: **335 passed** (was 333), real check **93/93**, ruff clean.

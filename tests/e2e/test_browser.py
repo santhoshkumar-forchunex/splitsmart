@@ -169,3 +169,36 @@ def test_stale_invite_link_still_shows_my_trips(person):
     expect(p.page.locator("#error-text")).to_contain_text("Could not join with the invite link: Invite code not found")
     expect(p.page.locator("#group-name")).to_have_text("Goa 2026")  # own trip still loads
     p.assert_clean(allowed={(404, "/api/groups/join")})
+
+
+def test_owner_without_member_confirms_for_offline_friend(person):
+    """Review iteration 2: an owner who has not said "This is me" still sees the confirmations,
+    worded for confirming on behalf of a friend without an account."""
+    owner, ben = person(), person()
+    owner.register("Organiser", email("org"))
+    form = owner.page.locator("#group-form")
+    form.locator("input[name=name]").fill("Pondy")
+    form.locator("input[name=my_name]").fill("")  # the organiser is not one of the travellers
+    form.locator("input[name=members]").fill("Ben, Chen")
+    form.locator("button[type=submit]").click()
+    expect(owner.page.locator("#group-name")).to_have_text("Pondy")
+    add_expense(owner.page, "Boat", "200", "Chen")
+    code = owner.page.locator("#invite-code").inner_text().strip()
+
+    ben.register("Ben", email("ben"), path=f"/#join={code}")
+    ben.page.click("#member-list button[title='I am Ben']")
+    ben.page.locator("#plan-list li", has_text="Ben pays Chen 100.00").get_by_role("button", name="Mark paid").click()
+    expect(ben.page.locator("#settlement-list")).to_contain_text("awaiting confirmation")
+
+    owner.page.reload()
+    body = owner.page.locator("#me-body")
+    expect(body).to_contain_text("Which member are you?")
+    box = body.locator(".confirm-box")
+    expect(box).to_contain_text("As trip owner, confirm for friends without an account")
+    expect(box).to_contain_text("Ben says they paid Chen 100.00 INR")
+    expect(body).not_to_contain_text("Did you receive this money?")
+    box.get_by_role("button", name="Confirm").click()
+    expect(owner.page.locator("#settlement-list")).to_contain_text("confirmed")
+    expect(owner.page.locator("#plan-list")).to_contain_text("Everyone is settled up")
+    owner.assert_clean()
+    ben.assert_clean()

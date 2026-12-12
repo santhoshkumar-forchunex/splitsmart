@@ -75,3 +75,32 @@ def test_level1_database_is_upgraded_and_keeps_data(tmp_path):
     # Level-1 payments were already counted in balances, so they arrive as confirmed.
     assert con.execute("SELECT amount_cents, status FROM settlements").fetchone() == (200, "confirmed")
     con.close()
+
+
+def test_downgrade_and_upgrade_again(tmp_path):
+    """Review iteration 2: every Level 2 migration can be undone and redone without losing Level 1 data."""
+    from alembic import command
+
+    from app.migrations import alembic_config
+
+    path = tmp_path / "roundtrip.db"
+    url = _level1_database(path)
+    run_migrations(url)
+    engine = create_engine(url)
+    try:
+        for target in ("0003", "0002", LEVEL1_REVISION):
+            with engine.begin() as conn:
+                cfg = alembic_config()
+                cfg.attributes["connection"] = conn
+                command.downgrade(cfg, target)
+        tables = set(inspect(engine).get_table_names())
+        assert {"users", "sessions", "group_access", "activity"}.isdisjoint(tables)
+        assert "status" not in {c["name"] for c in inspect(engine).get_columns("settlements")}
+    finally:
+        engine.dispose()
+    assert run_migrations(url) == head_revision()
+    assert schema_diff(url) == []
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT amount_cents, status FROM settlements").fetchone() == (200, "confirmed")
+    assert con.execute("SELECT SUM(share_cents) FROM expense_shares").fetchone() == (1000,)
+    con.close()
