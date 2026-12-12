@@ -10,6 +10,8 @@ says "I paid", the person who received the money confirms it, so the balances st
 
 - **[Watch on Google Drive](https://drive.google.com/file/d/1UHir7qjZq-tsBlp7K49Ig-SyABsYkAo4/view?usp=sharing)** (720p, plays in the browser)
 - **[Download full HD (1080p)](https://github.com/santhoshkumar-forchunex/splitsmart/releases/download/v2.0.0/splitsmart-demo.mp4)** from the GitHub release
+- **Other languages** (English subtitles, open-source Meta MMS voices):
+  [Hindi](https://drive.google.com/file/d/1NE5ygfifFut-5owGPPbJCSlGz0lK7Yh_/view?usp=sharing)
 - Subtitles: [docs/video/splitsmart-demo.srt](docs/video/splitsmart-demo.srt) ·
   What the project is, in plain language: [docs/PROJECT-OVERVIEW.md](docs/PROJECT-OVERVIEW.md)
 
