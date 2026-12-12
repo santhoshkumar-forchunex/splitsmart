@@ -219,14 +219,48 @@ function renderMe() {
     : net < 0 ? el("span", { class: "neg" }, `you owe ${fmt(-net)} ${cur}`)
       : el("span", {}, "you are settled up");
   const mine = state.plan.payments.filter((p) => p.from_member_id === me.id || p.to_member_id === me.id);
+  const toConfirm = state.settlements.filter((s) => s.can_confirm);
+  const waiting = state.settlements.filter((s) => s.status === "pending" && s.from_member_id === me.id);
   body.replaceChildren(
     el("p", { class: "me-line" }, `You are ${me.name}: `, line, "."),
     mine.length
       ? el("ul", {}, ...mine.map((p) => el("li", {}, p.from_member_id === me.id
         ? `Pay ${p.to_name} ${p.amount} ${cur}`
-        : `${p.from_name} pays you ${p.amount} ${cur}`)))
+        : `${p.from_name} pays you ${p.amount} ${cur}`,
+        pendingFor(p) ? el("span", { class: "status pending" }, "awaiting confirmation") : "")))
       : el("p", { class: "muted small" }, "No payments to make or receive."),
+    toConfirm.length
+      ? el("div", { class: "confirm-box" },
+        el("p", { class: "small" }, el("strong", {}, "Did you receive this money?")),
+        el("ul", { class: "rows" }, ...toConfirm.map((s) => el("li", {},
+          el("span", {}, `${s.from_name} says they paid ${s.to_name} `, el("span", { class: "amount" }, `${s.amount} ${cur}`)),
+          decisionButtons(s)))))
+      : "",
+    waiting.length
+      ? el("p", { class: "muted small" },
+        `${waiting.length} of your payment${waiting.length === 1 ? " is" : "s are"} waiting for the receiver to confirm.`)
+      : "",
   );
+}
+
+/** A pending payment that matches a settle-up line (same people), if any. */
+function pendingFor(p) {
+  return state.settlements.find((s) => s.status === "pending"
+    && s.from_member_id === p.from_member_id && s.to_member_id === p.to_member_id);
+}
+
+function decisionButtons(s) {
+  const decide = (verb) => (e) => run(async () => {
+    if (verb === "reject" && !confirm(`Reject: you did not receive ${s.amount} from ${s.from_name}?`)) return;
+    const gid = state.group.id;
+    await api("POST", verb === "confirm"
+      ? `/api/groups/${gid}/settlements/${s.id}/confirm`
+      : `/api/groups/${gid}/settlements/${s.id}/reject`);
+    await refreshAll();
+  }, e.currentTarget);
+  return el("span", { class: "decide" },
+    el("button", { type: "button", class: "primary small-btn", onclick: decide("confirm") }, "Confirm"),
+    el("button", { type: "button", class: "secondary small-btn", onclick: decide("reject") }, "Reject"));
 }
 
 function renderMembers() {
@@ -314,7 +348,7 @@ function renderPlan() {
   list.replaceChildren(...plan.payments.map((p) =>
     el("li", {},
       el("span", {}, p.text, " ", el("span", { class: "muted small" }, state.group.currency)),
-      el("button", {
+      pendingFor(p) ? el("span", { class: "status pending" }, "awaiting confirmation") : el("button", {
         type: "button", class: "secondary",
         onclick: (e) => run(async () => {
           await api("POST", `/api/groups/${state.group.id}/settlements`, {
@@ -329,11 +363,14 @@ function renderPlan() {
 
 function renderSettlements() {
   const cur = state.group.currency;
+  const label = { pending: "awaiting confirmation", confirmed: "confirmed", rejected: "rejected: not received" };
   $("#settlement-list").replaceChildren(...state.settlements.map((s) =>
-    el("li", {},
+    el("li", { class: s.status === "rejected" ? "rejected" : "" },
       el("span", {}, `${s.from_name} paid ${s.to_name} `, el("span", { class: "amount" }, `${s.amount} ${cur}`),
+        el("span", { class: `status ${s.status}`, title: decidedText(s) }, label[s.status]),
         el("span", { class: "muted small" }, ` · ${s.date}${s.note ? " · " + s.note : ""}`)),
-      el("button", {
+      s.can_confirm ? decisionButtons(s) : "",
+      !s.can_delete ? "" : el("button", {
         type: "button", class: "link del",
         onclick: (e) => run(async () => {
           if (!confirm(`Delete the payment ${s.from_name} → ${s.to_name} ${s.amount}?`)) return;
@@ -343,6 +380,12 @@ function renderSettlements() {
       }, "Delete"))
   ));
   $("#no-settlements").hidden = state.settlements.length > 0;
+}
+
+function decidedText(s) {
+  const by = s.recorded_by ? `Recorded by ${s.recorded_by}.` : "";
+  const decided = s.decided_by ? ` ${s.status === "rejected" ? "Rejected" : "Confirmed"} by ${s.decided_by}.` : "";
+  return (by + decided).trim();
 }
 
 function renderExpenses() {

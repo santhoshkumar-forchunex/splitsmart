@@ -102,6 +102,17 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
   [PASS] member cannot delete the trip -> 403: Only the trip owner can delete the trip.
   [PASS] member can read balances
 
+== Payment confirmation
+  [PASS] Kabir records 'I paid Diya 100.00' -> pending
+  [PASS] a pending payment does not change balances
+  [PASS] Diya (the receiver) is asked to confirm it
+  [PASS] Kabir cannot confirm his own payment -> 403: Only Diya, who received the money, can confirm or reject this payment.
+  [PASS] Diya rejects: money not received
+  [PASS] a rejected payment does not change balances
+  [PASS] Diya confirms the second payment
+  [PASS] a confirmed payment moves Kabir's balance by 100.00
+  [PASS] Kabir cannot delete a confirmed payment -> 403
+
 == Remove member and delete group
   [PASS] DELETE unused member
   [PASS] DELETE group
@@ -109,4 +120,4 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
 
 Server stopped.
 
-REAL CHECK: 74/74 checks passed
+REAL CHECK: 83/83 checks passed

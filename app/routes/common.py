@@ -98,7 +98,21 @@ def expense_out(expense: Expense, names: dict[int, str], access: Access | None =
     )
 
 
-def settlement_out(s: Settlement, names: dict[int, str]) -> SettlementOut:
+def can_confirm_payment(access: Access, s: Settlement) -> bool:
+    """The receiver confirms a payment. A receiver without an account is represented by the
+    trip owner, who keeps the books for friends who are offline."""
+    receiver = next((m for m in access.group.members if m.id == s.to_member_id), None)
+    if receiver is not None and receiver.user_id is not None:
+        return receiver.user_id == access.user.id
+    return access.is_owner
+
+
+def can_delete_payment(access: Access, s: Settlement) -> bool:
+    return access.is_owner or (s.status != "confirmed" and s.created_by_user_id == access.user.id)
+
+
+def settlement_out(s: Settlement, names: dict[int, str], access: Access) -> SettlementOut:
+    people = {u.id: u.name for u in (s.created_by, s.decided_by) if u is not None}
     return SettlementOut(
         id=s.id,
         group_id=s.group_id,
@@ -110,4 +124,9 @@ def settlement_out(s: Settlement, names: dict[int, str]) -> SettlementOut:
         amount=format_cents(s.amount_cents),
         date=s.date,
         note=s.note,
+        status=s.status,
+        recorded_by=people.get(s.created_by_user_id),
+        decided_by=people.get(s.decided_by_user_id),
+        can_confirm=s.status == "pending" and can_confirm_payment(access, s),
+        can_delete=can_delete_payment(access, s),
     )

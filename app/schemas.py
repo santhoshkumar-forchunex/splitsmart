@@ -183,6 +183,11 @@ class SettlementOut(BaseModel):
     amount: str
     date: Date
     note: str
+    status: str  # pending | confirmed | rejected
+    recorded_by: str | None  # name of the account that recorded it
+    decided_by: str | None  # name of the account that confirmed or rejected it
+    can_confirm: bool  # the current user may confirm or reject it (while pending)
+    can_delete: bool
 
 
 class BalanceOut(BaseModel):

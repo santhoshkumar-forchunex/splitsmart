@@ -19,6 +19,7 @@ from app.database import Base
 CATEGORIES = ("food", "travel", "stay", "fun", "other")
 SPLIT_TYPES = ("equal", "exact", "percent")
 ROLES = ("owner", "member")
+PAYMENT_STATUSES = ("pending", "confirmed", "rejected")
 INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I: easy to read aloud
 
 
@@ -169,6 +170,7 @@ class Settlement(Base):
     __table_args__ = (
         CheckConstraint("amount_cents > 0", name="ck_settlement_amount_positive"),
         CheckConstraint("from_member_id <> to_member_id", name="ck_settlement_distinct"),
+        CheckConstraint("status IN ('pending','confirmed','rejected')", name="ck_settlement_status"),
         {"sqlite_autoincrement": True},
     )
 
@@ -179,7 +181,18 @@ class Settlement(Base):
     amount_cents: Mapped[int] = mapped_column(Integer)
     date: Mapped[date] = mapped_column(Date)
     note: Mapped[str] = mapped_column(String(200), default="")
+    # Only "confirmed" payments change balances (see services/balances.py).
+    status: Mapped[str] = mapped_column(String(10), default="confirmed", server_default="confirmed")
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", name="fk_settlements_created_by"), nullable=True
+    )
+    decided_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", name="fk_settlements_decided_by"), nullable=True
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     group: Mapped[Group] = relationship(back_populates="settlements")
     from_member: Mapped[Member] = relationship(foreign_keys=[from_member_id])
     to_member: Mapped[Member] = relationship(foreign_keys=[to_member_id])
+    created_by: Mapped["User | None"] = relationship(foreign_keys=[created_by_user_id], lazy="selectin")
+    decided_by: Mapped["User | None"] = relationship(foreign_keys=[decided_by_user_id], lazy="selectin")

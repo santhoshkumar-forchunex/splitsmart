@@ -204,7 +204,7 @@ def run_checks() -> None:
     status, body, _ = call("GET", "/api/groups", who=None)
     check(status == 401 and body["detail"] == "Please log in.", "GET /api/groups without login -> 401")
     for who, email in (("owner", "diya@example.com"), ("friend", "kabir@example.com")):
-        payload = {"email": email, "name": who.title(), "password": "realcheck-pass-1"}
+        payload = {"email": email, "name": email.split("@")[0].title(), "password": "realcheck-pass-1"}
         status, body, _ = call("POST", "/api/auth/register", payload, who=None)
         check(status == 201 and body["token"], f"POST /api/auth/register ({email}) -> 201 + token")
         TOKENS[who] = body["token"]
@@ -434,6 +434,31 @@ def run_checks() -> None:
     check(status == 403, f"member cannot delete the trip -> 403: {body['detail']}")
     status, _, _ = call("GET", f"/api/groups/{gid}/balances", who="friend")
     check(status == 200, "member can read balances")
+
+    print("\n== Payment confirmation")
+
+    def net_of(name: str) -> int:
+        balances = call("GET", f"/api/groups/{gid}/balances")[1]["balances"]
+        return next(b["net_cents"] for b in balances if b["name"] == name)
+
+    kabir_before = net_of("Kabir")
+    pay = {"from_member_id": ids["Kabir"], "to_member_id": ids["Diya"], "amount": "100.00"}
+    status, claim, _ = call("POST", f"/api/groups/{gid}/settlements", pay, who="friend")
+    check(status == 201 and claim["status"] == "pending", "Kabir records 'I paid Diya 100.00' -> pending")
+    check(net_of("Kabir") == kabir_before, "a pending payment does not change balances")
+    listed = {s["id"]: s for s in call("GET", f"/api/groups/{gid}/settlements")[1]}
+    check(listed[claim["id"]]["can_confirm"], "Diya (the receiver) is asked to confirm it")
+    status, body, _ = call("POST", f"/api/groups/{gid}/settlements/{claim['id']}/confirm", who="friend")
+    check(status == 403, f"Kabir cannot confirm his own payment -> 403: {body['detail']}")
+    status, body, _ = call("POST", f"/api/groups/{gid}/settlements/{claim['id']}/reject")
+    check(status == 200 and body["status"] == "rejected", "Diya rejects: money not received")
+    check(net_of("Kabir") == kabir_before, "a rejected payment does not change balances")
+    status, claim, _ = call("POST", f"/api/groups/{gid}/settlements", pay, who="friend")
+    status, body, _ = call("POST", f"/api/groups/{gid}/settlements/{claim['id']}/confirm")
+    check(status == 200 and body["decided_by"] == "Diya", "Diya confirms the second payment")
+    check(net_of("Kabir") == kabir_before + 10000, "a confirmed payment moves Kabir's balance by 100.00")
+    status, _, _ = call("DELETE", f"/api/groups/{gid}/settlements/{claim['id']}", who="friend")
+    check(status == 403, "Kabir cannot delete a confirmed payment -> 403")
 
     print("\n== Remove member and delete group")
     status, dee, _ = call("POST", f"/api/groups/{g2}/members", {"name": "Dee"})

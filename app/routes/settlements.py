@@ -1,28 +1,45 @@
-"""Settlement payments between members."""
+"""Settlement payments between members, with confirmation by the person who received the money."""
+
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Response, status
 
 from app.auth import CurrentUser
 from app.database import DbSession
-from app.models import Settlement
-from app.routes.common import group_access, member_names, settlement_out
+from app.models import Settlement, User
+from app.routes.common import (
+    Access,
+    can_confirm_payment,
+    can_delete_payment,
+    group_access,
+    member_names,
+    settlement_out,
+)
 from app.schemas import SettlementIn, SettlementOut
 from app.services.money import to_cents
 
 router = APIRouter(prefix="/api/groups/{group_id}/settlements", tags=["settlements"])
 
 
+def _find(access: Access, settlement_id: int) -> Settlement:
+    settlement = next((s for s in access.group.settlements if s.id == settlement_id), None)
+    if settlement is None:
+        raise HTTPException(status_code=404, detail=f"Settlement {settlement_id} not found in this group.")
+    return settlement
+
+
 @router.get("", response_model=list[SettlementOut])
 def list_settlements(group_id: int, user: CurrentUser, db: DbSession):
-    group = group_access(db, group_id, user).group
-    names = member_names(group)
-    ordered = sorted(group.settlements, key=lambda s: (s.date, s.id), reverse=True)
-    return [settlement_out(s, names) for s in ordered]
+    access = group_access(db, group_id, user)
+    names = member_names(access.group)
+    ordered = sorted(access.group.settlements, key=lambda s: (s.date, s.id), reverse=True)
+    return [settlement_out(s, names, access) for s in ordered]
 
 
 @router.post("", response_model=SettlementOut, status_code=status.HTTP_201_CREATED)
 def create_settlement(group_id: int, body: SettlementIn, user: CurrentUser, db: DbSession):
-    group = group_access(db, group_id, user).group
+    access = group_access(db, group_id, user)
+    group = access.group
     names = member_names(group)
     for label, member_id in (("Payer", body.from_member_id), ("Receiver", body.to_member_id)):
         if member_id not in names:
@@ -32,25 +49,65 @@ def create_settlement(group_id: int, body: SettlementIn, user: CurrentUser, db: 
     if body.from_member_id == body.to_member_id:
         raise HTTPException(status_code=422, detail="A member cannot pay themselves.")
     settlement = Settlement(
-        group_id=group.id,
         from_member_id=body.from_member_id,
         to_member_id=body.to_member_id,
         amount_cents=to_cents(body.amount),
         date=body.date,
         note=body.note,
+        status="pending",
+        created_by_user_id=user.id,
     )
-    db.add(settlement)
+    # The receiver (or the owner, for a receiver without an account) needs no second step.
+    if can_confirm_payment(access, settlement):
+        settlement.status = "confirmed"
+        settlement.decided_by_user_id = user.id
+        settlement.decided_at = datetime.now(UTC)
+    group.settlements.append(settlement)
     db.commit()
     db.refresh(settlement)
-    return settlement_out(settlement, names)
+    return settlement_out(settlement, names, access)
+
+
+def _decide(group_id: int, settlement_id: int, user: User, db, new_status: str) -> SettlementOut:
+    access = group_access(db, group_id, user)
+    settlement = _find(access, settlement_id)
+    if settlement.status != "pending":
+        raise HTTPException(status_code=409, detail=f"This payment is already {settlement.status}.")
+    if not can_confirm_payment(access, settlement):
+        receiver = member_names(access.group)[settlement.to_member_id]
+        raise HTTPException(
+            status_code=403,
+            detail=f"Only {receiver}, who received the money, can confirm or reject this payment.",
+        )
+    settlement.status = new_status
+    settlement.decided_by_user_id = user.id
+    settlement.decided_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(settlement)
+    return settlement_out(settlement, member_names(access.group), access)
+
+
+@router.post("/{settlement_id}/confirm", response_model=SettlementOut)
+def confirm_settlement(group_id: int, settlement_id: int, user: CurrentUser, db: DbSession):
+    return _decide(group_id, settlement_id, user, db, "confirmed")
+
+
+@router.post("/{settlement_id}/reject", response_model=SettlementOut)
+def reject_settlement(group_id: int, settlement_id: int, user: CurrentUser, db: DbSession):
+    return _decide(group_id, settlement_id, user, db, "rejected")
 
 
 @router.delete("/{settlement_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_settlement(group_id: int, settlement_id: int, user: CurrentUser, db: DbSession):
-    group = group_access(db, group_id, user).group
-    settlement = db.get(Settlement, settlement_id)
-    if settlement is None or settlement.group_id != group.id:
-        raise HTTPException(status_code=404, detail=f"Settlement {settlement_id} not found in this group.")
+    access = group_access(db, group_id, user)
+    settlement = _find(access, settlement_id)
+    if not can_delete_payment(access, settlement):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the trip owner can delete a confirmed payment. The person who recorded a payment "
+            "can delete it while it is pending or rejected.",
+        )
+    access.group.settlements.remove(settlement)
     db.delete(settlement)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -11,8 +11,8 @@ class MemberBalance:
     name: str
     paid_cents: int  # expenses this member paid for
     owed_cents: int  # this member's share of all expenses
-    sent_cents: int  # settlement payments made
-    received_cents: int  # settlement payments received
+    sent_cents: int  # confirmed settlement payments made
+    received_cents: int  # confirmed settlement payments received
 
     @property
     def net_cents(self) -> int:
@@ -30,6 +30,8 @@ def compute_balances(group: Group) -> list[MemberBalance]:
         for share in expense.shares:
             owed[share.member_id] += share.share_cents
     for s in group.settlements:
+        if s.status != "confirmed":  # pending and rejected payments do not move money
+            continue
         sent[s.from_member_id] += s.amount_cents
         received[s.to_member_id] += s.amount_cents
     return [MemberBalance(m.id, m.name, paid[m.id], owed[m.id], sent[m.id], received[m.id]) for m in group.members]

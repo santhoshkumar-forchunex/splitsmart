@@ -73,3 +73,12 @@
     accounts existed, so the user's Level-1 demo data stays reachable.
 30. **Query cap** in the N+1 test raised from 6 to 8: auth adds a session lookup and an access
     lookup per request; the count is still constant in the number of expenses.
+31. **Payment confirmation** (upgrade 3): the receiver confirms. A receiver without an account is
+    represented by the trip owner. A payment recorded by someone who may confirm it is confirmed at
+    once (no pointless second click). Only confirmed payments change balances, the plan and the CSVs.
+32. **Old payments** (recorded before upgrade 3) are migrated as `confirmed`: they were already
+    counted, and turning them into "pending" would silently reopen settled trips.
+33. **Deleting payments**: the owner may delete any; the recorder may delete their own while it is
+    pending or rejected (so a mistaken claim can be withdrawn), not after the receiver confirmed it.
+34. **A decision is final**: confirming or rejecting a payment that is not pending answers 409. To
+    correct a confirmed payment the owner deletes it and it is recorded again.

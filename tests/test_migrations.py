@@ -72,5 +72,6 @@ def test_level1_database_is_upgraded_and_keeps_data(tmp_path):
     assert con.execute("SELECT name FROM groups").fetchall() == [("Old trip",)]
     assert con.execute("SELECT COUNT(*) FROM members").fetchone() == (2,)
     assert con.execute("SELECT SUM(share_cents) FROM expense_shares").fetchone() == (1000,)
-    assert con.execute("SELECT amount_cents FROM settlements").fetchone() == (200,)
+    # Level-1 payments were already counted in balances, so they arrive as confirmed.
+    assert con.execute("SELECT amount_cents, status FROM settlements").fetchone() == (200, "confirmed")
     con.close()
