@@ -163,6 +163,18 @@ Every feature in KICKOFF.md is present. These problems were found:
 
 **Results:** 258 tests passed, 0 failed (was 250); coverage 99 %; real check 59/59 passed.
 
+### Iteration 2 – Findings
+
+Second review: ruff lint (E, F, W, B, I, UP, SIM rules), a headless-browser DOM dump of the
+running app with the demo loaded (plan, 12 expense rows, balances and total all rendered
+correctly, no error banner), and a re-read of the iteration 1 changes.
+
+| # | Type | Finding |
+|---|------|---------|
+| 1 | Bug (UI ↔ API mismatch, introduced by iteration 1 fix #2) | The live split indicator in the expense form still shows green for an exact amount of 0 or a 0 % share, which the API now rejects. The user only finds out after submitting. |
+| 2 | Docs | Iteration 1 #8 said the report was updated, but the time table (section 10) was still open. |
+| 3 | Code smell (lint) | 16 × B008: `db: Session = Depends(get_db)` in parameter defaults (FastAPI now recommends `Annotated` dependencies); 2 × B905 `zip()` without `strict=`; 1 × UP017 `timezone.utc`; 59 lines over 120 characters. No unused imports or undefined names. The project has no lint config, so none of this is checked repeatably. |
+| 4 | Weak check | The real check does not cover the "> 0 split amount" rule or the frontend at all: it would pass even if the page failed to render. |
 ## 8. Decisions and assumptions
 
 From [DECISIONS.md](DECISIONS.md):
