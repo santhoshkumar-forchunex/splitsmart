@@ -146,3 +146,7 @@ each heading refers to [HISTORY.md](HISTORY.md). Later entries can replace earli
     and `ruff.toml`. Dependencies stay in `requirements*.txt`, which CI and the README use.
 53. **Migration file names describe the schema** (`0001_initial_schema.py`); the revision ids
     stay the same, so existing databases (`alembic_version = 0004`) are not affected.
+54. **The original instructions are kept unedited in `docs/origin/`** (KICKOFF, LEVEL2, the
+    agent's PLAN, reports and review). They are the record of how the project started
+    autonomously in YOLO mode, so they keep their old names and links. The current docs are the
+    rest of `docs/`.

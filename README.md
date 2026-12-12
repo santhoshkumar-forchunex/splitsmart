@@ -95,6 +95,7 @@ docs/           architecture, API, development, security, decisions, roadmap, hi
 | [Decisions](docs/DECISIONS.md) | Every choice made, with the reason |
 | [Roadmap](docs/ROADMAP.md) | Current limitations and what could come next |
 | [History](docs/HISTORY.md) | How the project was built, phase by phase, with each review round |
+| [Origin](docs/origin/README.md) | The original instructions (YOLO mode) and the agent's own plan and reports, unedited |
 
 ## Tech stack
 

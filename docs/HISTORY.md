@@ -3,6 +3,8 @@
 SplitSmart was built in 14 phases on 2026-12-12, each committed to `main` (nothing was pushed).
 Phases 1–8 built the splitter. Phases 9–12 made it shareable and production-ready. Phases 13–14
 documented it and gave it its final structure. Every choice is recorded in [DECISIONS.md](DECISIONS.md).
+The project was built autonomously in YOLO mode from two short instruction files; those, with the
+agent's original plan and reports, are kept unedited in [origin/](origin/README.md).
 
 ## At a glance
 
