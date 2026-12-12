@@ -1,1 +1,174 @@
-<!DOCTYPE html><title>SplitSmart</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitSmart – trip expense splitter</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Split<span>Smart</span></div>
+    <div class="tagline">Record shared trip expenses. Settle up with the fewest payments.</div>
+  </header>
+
+  <div id="error" class="error" role="alert" hidden>
+    <span id="error-text"></span>
+    <button type="button" id="error-close" class="link" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Trips</h2>
+        <ul id="group-list" class="group-list"></ul>
+        <p id="no-groups" class="muted">No trips yet.</p>
+        <button type="button" id="load-demo" class="secondary wide">Load demo data (Goa 2026)</button>
+      </section>
+
+      <section class="card">
+        <h2>New trip</h2>
+        <form id="group-form" class="stack">
+          <label>Name <input name="name" required maxlength="100" placeholder="Goa 2026"></label>
+          <label>Currency <input name="currency" required maxlength="3" value="INR" pattern="[A-Za-z]{3}" title="3-letter code, e.g. INR, EUR, USD"></label>
+          <label>Members <input name="members" placeholder="Aarav, Diya, Kabir"></label>
+          <button type="submit" class="primary">Create trip</button>
+        </form>
+      </section>
+    </aside>
+
+    <main id="main">
+      <section id="welcome" class="card welcome">
+        <h1>Welcome to SplitSmart</h1>
+        <p>Create a trip on the left, or load the demo trip to see how it works:
+          add members, record expenses (split equally, by exact amounts or by percentages),
+          and SplitSmart tells you who pays whom with the fewest payments.</p>
+      </section>
+
+      <div id="group-view" hidden>
+        <section class="card group-head">
+          <div>
+            <h1 id="group-name"></h1>
+            <span id="group-currency" class="pill"></span>
+          </div>
+          <div class="actions">
+            <a id="export-balances" class="button secondary" download>Balances CSV</a>
+            <a id="export-plan" class="button secondary" download>Settle-up CSV</a>
+            <button type="button" id="delete-group" class="danger">Delete trip</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Members</h2>
+          <ul id="member-list" class="chips"></ul>
+          <form id="member-form" class="inline">
+            <input name="name" required maxlength="50" placeholder="New member name" aria-label="New member name">
+            <button type="submit" class="secondary">Add member</button>
+          </form>
+        </section>
+
+        <div class="grid-2">
+          <section class="card">
+            <h2>Balances</h2>
+            <ul id="balance-list" class="rows"></ul>
+            <p id="balance-check" class="muted small"></p>
+          </section>
+
+          <section class="card">
+            <h2>Settle up</h2>
+            <p id="plan-method" class="muted small"></p>
+            <ul id="plan-list" class="rows"></ul>
+            <details class="manual">
+              <summary>Record another payment</summary>
+              <form id="settlement-form" class="stack">
+                <div class="row-3">
+                  <label>From <select name="from_member_id" required></select></label>
+                  <label>To <select name="to_member_id" required></select></label>
+                  <label>Amount <input name="amount" required inputmode="decimal" placeholder="0.00"></label>
+                </div>
+                <label>Note <input name="note" maxlength="200" placeholder="optional"></label>
+                <button type="submit" class="primary">Record payment</button>
+              </form>
+            </details>
+            <h3>Recorded payments</h3>
+            <ul id="settlement-list" class="rows"></ul>
+            <p id="no-settlements" class="muted small">None yet.</p>
+          </section>
+        </div>
+
+        <section class="card">
+          <h2 id="expense-form-title">Add expense</h2>
+          <form id="expense-form" class="stack">
+            <div class="row-3">
+              <label>Description <input name="description" required maxlength="200" placeholder="Dinner at the beach shack"></label>
+              <label>Amount <input name="amount" required inputmode="decimal" placeholder="0.00"></label>
+              <label>Paid by <select name="payer_id" required></select></label>
+            </div>
+            <div class="row-3">
+              <label>Date <input name="date" type="date" required></label>
+              <label>Category
+                <select name="category">
+                  <option value="food">Food</option>
+                  <option value="travel">Travel</option>
+                  <option value="stay">Stay</option>
+                  <option value="fun">Fun</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <fieldset class="split-type">
+                <legend>Split</legend>
+                <label><input type="radio" name="split_type" value="equal" checked> Equally</label>
+                <label><input type="radio" name="split_type" value="exact"> Exact amounts</label>
+                <label><input type="radio" name="split_type" value="percent"> Percentages</label>
+              </fieldset>
+            </div>
+            <div id="split-rows" class="split-rows"></div>
+            <p id="split-status" class="small"></p>
+            <div class="actions">
+              <button type="submit" class="primary" id="expense-submit">Add expense</button>
+              <button type="button" class="secondary" id="expense-cancel" hidden>Cancel edit</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Expenses</h2>
+          <div class="table-wrap">
+            <table class="expenses">
+              <thead>
+                <tr><th>Date</th><th>Description</th><th>Category</th><th>Paid by</th>
+                  <th class="num">Amount</th><th>Split</th><th></th></tr>
+              </thead>
+              <tbody id="expense-rows"></tbody>
+            </table>
+          </div>
+          <p id="no-expenses" class="muted">No expenses yet.</p>
+        </section>
+
+        <section class="card">
+          <h2>Summary</h2>
+          <div class="stats">
+            <div class="stat"><div class="stat-label">Total trip cost</div><div id="stat-total" class="stat-value"></div></div>
+            <div class="stat"><div class="stat-label">Cost per person</div><div id="stat-per-person" class="stat-value"></div></div>
+            <div class="stat"><div class="stat-label">Biggest spender</div><div id="stat-spender" class="stat-value"></div></div>
+            <div class="stat"><div class="stat-label">Expenses</div><div id="stat-count" class="stat-value"></div></div>
+          </div>
+          <h3>Spend by category</h3>
+          <div class="chart-wrap">
+            <div class="chart-box">
+              <canvas id="category-chart" height="220" role="img" aria-label="Bar chart of spend by category"></canvas>
+              <div id="chart-tip" class="chart-tip" hidden></div>
+            </div>
+            <table class="category-table">
+              <thead><tr><th>Category</th><th class="num">Spend</th></tr></thead>
+              <tbody id="category-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
