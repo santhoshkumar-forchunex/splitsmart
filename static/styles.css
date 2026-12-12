@@ -159,7 +159,7 @@ td .splits { display: block; color: var(--ink-2); font-size: .78rem; }
 .chips .you { font-size: .72rem; color: var(--accent); font-weight: 600; margin-left: .2rem; }
 .chips .linked { font-size: .72rem; color: var(--ink-2); margin-left: .2rem; }
 
-/* Payment confirmation (Level 2) */
+/* Payment confirmation */
 .status { font-size: .72rem; padding: .05rem .45rem; border-radius: 999px; margin-left: .4rem; border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
 .status.confirmed { color: var(--pos); border-color: var(--pos); background: var(--pos-bg); }
 .status.pending { color: var(--ink); border-style: dashed; }
@@ -169,7 +169,7 @@ li.rejected .amount { text-decoration: line-through; }
 .small-btn { padding: .2rem .6rem; font-size: .8rem; }
 .confirm-box { margin-top: .6rem; padding: .5rem .7rem; border: 1px dashed var(--accent); border-radius: 7px; }
 
-/* Activity history (Level 2) */
+/* Activity history */
 .activity > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: .6rem; }
 .activity > summary::-webkit-details-marker { display: none; }
 .activity > summary h2 { display: inline; margin: 0; }

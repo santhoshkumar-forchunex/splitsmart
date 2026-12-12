@@ -1,5 +1,7 @@
 """Record the narrated demo video: docs/video/splitsmart-demo.mp4 (+ .srt subtitles).
 
+SPLITSMART_VIDEO_SMALL=1 records docs/video/splitsmart-demo-small.mp4 instead: 720p, under 7 MB.
+
 How it works, with nothing extra to install (Windows + Microsoft Edge + Playwright, as for the
 browser tests):
 
@@ -37,6 +39,12 @@ OUT_DIR = ROOT / "docs" / "video"
 PORT = 8100
 BASE = f"http://127.0.0.1:{PORT}"
 STUDIO = f"{BASE}/__studio"
+# SPLITSMART_VIDEO_SMALL=1: a 720p copy under 7 MB (for sharing tools with upload limits).
+SMALL = os.environ.get("SPLITSMART_VIDEO_SMALL") == "1"
+WIDTH, HEIGHT, FPS, VIDEO_BPS, AUDIO_BPS = (
+    (1280, 720, 15, 120_000, 48_000) if SMALL else (1920, 1080, 30, 8_000_000, 128_000)
+)
+NAME = "splitsmart-demo-small" if SMALL else "splitsmart-demo"
 VOICE = os.environ.get("SPLITSMART_VOICE", "Microsoft Zira Desktop")
 PASSWORD = "goademo2026"
 
@@ -136,28 +144,28 @@ window.studio = {
 $("go").onclick = async () => {
   $("go").remove();
   const screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false, preferCurrentTab: true });
-  // Draw the capture onto a fixed 1920x1080 canvas and record that: the encoder needs a frame
+  // Draw the capture onto a fixed-size canvas (W x H) and record that: the encoder needs a frame
   // size that never changes, and the tab capture's size can change while the window settles.
   const v = document.createElement("video");
   v.muted = true; v.srcObject = screen;
   v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none";
   document.body.append(v); await v.play();
-  const cv = document.createElement("canvas"); cv.width = 1920; cv.height = 1080;
+  const cv = document.createElement("canvas"); const W = __W__, H = __H__; cv.width = W; cv.height = H;
   const g = cv.getContext("2d");
   (function draw() {
     const w = v.videoWidth, h = v.videoHeight;
     if (w && h) {
-      const k = Math.min(1920 / w, 1080 / h);
-      g.fillStyle = "#f5f6f8"; g.fillRect(0, 0, 1920, 1080);
-      g.drawImage(v, (1920 - w * k) / 2, (1080 - h * k) / 2, w * k, h * k);
+      const k = Math.min(W / w, H / h);
+      g.fillStyle = "#f5f6f8"; g.fillRect(0, 0, W, H);
+      g.drawImage(v, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
     }
     requestAnimationFrame(draw);
   })();
   ac = new AudioContext({ sampleRate: 48000 }); dest = ac.createMediaStreamDestination();
-  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const stream = new MediaStream([...cv.captureStream(__FPS__).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   mime = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus"]
     .find((t) => MediaRecorder.isTypeSupported(t));
-  rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000, audioBitsPerSecond: 128000 });
+  rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: __VBR__, audioBitsPerSecond: __ABR__ });
   rec.ondataavailable = (e) => parts.push(e.data);
   await new Promise((r) => setTimeout(r, 600));  // let the window settle before frame one
   rec.start(1000); t0 = performance.now(); window.__mime = mime;
@@ -441,7 +449,14 @@ def main() -> None:
                 def unframe(route):
                     """Only in this recording browser: let the app show inside the studio frame."""
                     if route.request.url == STUDIO:
-                        return route.fulfill(body=STUDIO_HTML, content_type="text/html")
+                        html = (
+                            STUDIO_HTML.replace("__W__", str(WIDTH))
+                            .replace("__H__", str(HEIGHT))
+                            .replace("__FPS__", str(FPS))
+                            .replace("__VBR__", str(VIDEO_BPS))
+                            .replace("__ABR__", str(AUDIO_BPS))
+                        )
+                        return route.fulfill(body=html, content_type="text/html")
                     response = route.fetch()
                     headers = {
                         k: v
@@ -463,7 +478,7 @@ def main() -> None:
                 with page.expect_download(timeout=60_000) as download:
                     page.evaluate("studio.stop()")
                 ext = "mp4" if "mp4" in mime else "webm"
-                video = OUT_DIR / f"splitsmart-demo.{ext}"
+                video = OUT_DIR / f"{NAME}.{ext}"
                 download.value.save_as(video)
                 browser.close()
         finally:
@@ -476,7 +491,8 @@ def main() -> None:
     srt = "\n".join(
         f"{i}\n{srt_time(a)} --> {srt_time(b)}\n{text}\n" for i, (a, b, text) in enumerate(director.subs, 1)
     )
-    (OUT_DIR / "splitsmart-demo.srt").write_text(srt, encoding="utf-8")
+    if not SMALL:  # the small copy has the same narration; keep the full version's timings
+        (OUT_DIR / "splitsmart-demo.srt").write_text(srt, encoding="utf-8")
     print(
         f"Saved {video.relative_to(ROOT)} ({video.stat().st_size / 1e6:.1f} MB, "
         f"about {director.subs[-1][1]:.0f} s) and splitsmart-demo.srt"

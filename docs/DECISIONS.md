@@ -155,3 +155,6 @@ each heading refers to [HISTORY.md](HISTORY.md). Later entries can replace earli
     service. Frames go through a fixed 1920x1080 canvas, because the encoder cannot handle a size
     change. The MP4 (about 40 MB) is git-ignored and rebuilt by the script; the subtitles (.srt) are
     committed.
+56. **The video is shared outside git**: the full-HD MP4 is attached to the GitHub release v2.0.0,
+    and a 720p copy under 7 MB (the Drive connector's upload limit) is on Google Drive, viewable
+    by anyone with the link. The repository stays small.

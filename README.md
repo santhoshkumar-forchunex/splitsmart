@@ -6,6 +6,13 @@ A group of friends records shared expenses during a trip. SplitSmart shows each 
 owe or get back, and works out who pays whom with the minimum number of payments. When someone
 says "I paid", the person who received the money confirms it, so the balances stay true.
 
+## ▶ Demo video (3 minutes, voiceover + subtitles)
+
+- **[Watch on Google Drive](https://drive.google.com/file/d/1UHir7qjZq-tsBlp7K49Ig-SyABsYkAo4/view?usp=sharing)** (720p, plays in the browser)
+- **[Download full HD (1080p)](https://github.com/santhoshkumar-forchunex/splitsmart/releases/download/v2.0.0/splitsmart-demo.mp4)** from the GitHub release
+- Subtitles: [docs/video/splitsmart-demo.srt](docs/video/splitsmart-demo.srt) ·
+  What the project is, in plain language: [docs/PROJECT-OVERVIEW.md](docs/PROJECT-OVERVIEW.md)
+
 ![Asha confirms the payment Ben says he made](docs/screenshots/confirm-payment.png)
 
 ## Features
@@ -97,6 +104,14 @@ docs/           architecture, API, development, security, decisions, roadmap, hi
 | [History](docs/HISTORY.md) | How the project was built, phase by phase, with each review round |
 | [Project overview](docs/PROJECT-OVERVIEW.md) | What SplitSmart is and how it works, in plain language; demo video in `docs/video/` |
 | [Plan](PLAN.md) | How the project started: the original YOLO-mode instructions and the first plan, unedited |
+
+## How it was built
+
+SplitSmart was planned, built, tested, reviewed and documented by **Claude Code working
+autonomously in YOLO mode**, from two short instructions ([PLAN.md](PLAN.md)), in 14 phases on
+12 December 2026 ([docs/HISTORY.md](docs/HISTORY.md)). Every choice is recorded in
+[docs/DECISIONS.md](docs/DECISIONS.md). The demo video is recorded by a script
+([scripts/make_demo_video.py](scripts/make_demo_video.py)) that drives the real app in a browser.
 
 ## Tech stack
 

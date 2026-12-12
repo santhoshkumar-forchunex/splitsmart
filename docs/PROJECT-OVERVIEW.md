@@ -4,9 +4,9 @@
 SplitSmart works out who owes whom and suggests the fewest payments to settle up. Each payment
 counts only after the person who received the money confirms it.
 
-**Demo video:** [video/splitsmart-demo.mp4](video/splitsmart-demo.mp4), about 3 minutes, with a
-voiceover. Subtitles are built into the picture and are also in
-[video/splitsmart-demo.srt](video/splitsmart-demo.srt).
+**Demo video** (about 3 minutes, voiceover, subtitles built into the picture):
+[watch on Google Drive](https://drive.google.com/file/d/1UHir7qjZq-tsBlp7K49Ig-SyABsYkAo4/view?usp=sharing) · [download full HD](https://github.com/santhoshkumar-forchunex/splitsmart/releases/download/v2.0.0/splitsmart-demo.mp4) ·
+subtitle file [video/splitsmart-demo.srt](video/splitsmart-demo.srt).
 
 ![The demo trip](screenshots/demo-trip.png)
 
@@ -139,5 +139,6 @@ which are kept unedited in [PLAN.md](../PLAN.md). The build went in 14 phases, a
 **More detail:** [ARCHITECTURE.md](ARCHITECTURE.md) (design and diagrams), [API.md](API.md)
 (every endpoint), [DEVELOPMENT.md](DEVELOPMENT.md) (tests and tools), [SECURITY.md](SECURITY.md).
 
-The video can be recorded again at any time with `python scripts/make_demo_video.py`. It drives
+The video can be recorded again at any time with `python scripts/make_demo_video.py`
+(`SPLITSMART_VIDEO_SMALL=1` for the 720p copy under 7 MB). It drives
 the real app in Edge with the built-in Windows voice, and needs nothing extra installed.
