@@ -1,0 +1,91 @@
+Starting uvicorn app.main:app on port 8799 with database realcheck.db ...
+
+== Meta and frontend
+  [PASS] GET /api/health -> 200 ok
+  [PASS] GET / serves the single-page app
+  [PASS] static JS and CSS served
+  [PASS] OpenAPI schema lists the endpoints
+
+== Demo data
+  [PASS] POST /api/demo -> Goa 2026 with 5 members
+  [PASS] GET /api/groups shows 12 expenses
+  [PASS] GET /api/groups/{id}
+  [PASS] GET expenses -> 12
+  [PASS] demo uses all three split types
+  [PASS] every expense's shares add up exactly to its amount
+  [PASS] GET a single expense
+
+== Balances vs hand calculation
+  [PASS] paid per member matches the hand calculation
+  [PASS] share per member matches the hand calculation
+  [PASS] net balances match the hand calculation {'Aarav': 456766, 'Diya': 2392267, 'Kabir': -751040, 'Meera': -1057290, 'Rohan': -1040703}
+  [PASS] sum of all balances is exactly 0 (integer cents)
+      Aarav  paid   28345.00  share   23777.34  net    4567.66
+      Diya   paid   44500.00  share   20577.33  net   23922.67
+      Kabir  paid   18250.00  share   25760.40  net   -7510.40
+      Meera  paid   13000.00  share   23572.90  net  -10572.90
+      Rohan  paid   12000.00  share   22407.03  net  -10407.03
+
+== Settle-up vs hand calculation
+      Meera pays Diya 10572.90
+      Rohan pays Diya 10407.03
+      Kabir pays Aarav 4567.66
+      Kabir pays Diya 2942.74
+  [PASS] settle-up plan equals the hand-calculated plan
+  [PASS] plan is minimal (brute force over all partitions agrees: 4 payments)
+  [PASS] applying the plan brings every balance to 0
+
+== Summary and CSV export
+  [PASS] summary total 116095.00, per person 23219.00
+  [PASS] biggest spender Diya (44500.00)
+  [PASS] spend by category {'food': '19750.00', 'travel': '33500.00', 'stay': '40000.00', 'fun': '20500.00', 'other': '2345.00'}
+  [PASS] balances CSV: header + 5 rows
+  [PASS] balances CSV has Diya +23922.67
+  [PASS] settle-up CSV equals the plan
+  [PASS] settle-up CSV has a download filename
+
+== Record the settle-up payments
+  [PASS] POST settlement: Meera pays Diya 10572.90
+  [PASS] POST settlement: Rohan pays Diya 10407.03
+  [PASS] POST settlement: Kabir pays Aarav 4567.66
+  [PASS] POST settlement: Kabir pays Diya 2942.74
+  [PASS] GET settlements -> 4
+  [PASS] after paying, every balance is 0
+  [PASS] settle-up plan is now empty
+  [PASS] DELETE a settlement
+  [PASS] balances reopen and still sum to 0
+
+== Full CRUD on a new group
+  [PASS] POST /api/groups
+  [PASS] POST member
+  [PASS] equal split 100/3 -> 33.34/33.33/33.33
+  [PASS] PUT expense (switch to percent split)
+  [PASS] balances update immediately after edit
+  [PASS] POST exact expense
+  [PASS] DELETE expense
+  [PASS] balances update immediately after delete
+
+== Invalid input
+  [PASS] amount 0 -> 422: Input should be greater than 0
+  [PASS] negative amount -> 422: Input should be greater than 0
+  [PASS] exact split not adding up -> 422: Exact amounts add up to 10.00 but the expense total is 100.00 (difference 90.00).
+  [PASS] percentages not 100 -> 422: Percentages must add up to 100 but they add up to 60.00.
+  [PASS] payer not in group -> 422: Payer (member id 99999) is not a member of this group.
+  [PASS] participant not in group -> 422: Member id(s) [99999] are not members of this group.
+  [PASS] unknown category -> 422: Input should be 'food', 'travel', 'stay', 'fun' or 'other'
+  [PASS] empty group name -> 422: String should have at least 1 character
+  [PASS] duplicate member name -> 409: A member named 'ann' is already in this group.
+  [PASS] remove member used in an expense -> 409: Bob cannot be removed: they appear in 1 expense(s) and 0 settlement(s). Edit or delete those first.
+  [PASS] self-payment -> 422: A member cannot pay themselves.
+  [PASS] unknown group -> 404: Group 99999 not found.
+  [PASS] unknown expense -> 404: Expense 99999 not found in this group.
+  [PASS] unknown settlement -> 404: Settlement 99999 not found in this group.
+
+== Remove member and delete group
+  [PASS] DELETE unused member
+  [PASS] DELETE group
+  [PASS] deleted group is gone
+
+Server stopped.
+
+REAL CHECK: 59/59 checks passed
