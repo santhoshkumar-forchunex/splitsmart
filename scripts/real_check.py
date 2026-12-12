@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PORT = int(os.environ.get("REALCHECK_PORT", "8100"))
 BASE = f"http://127.0.0.1:{PORT}"
 DB_FILE = ROOT / "realcheck.db"
+SERVER_LOG = ROOT / "realcheck_server.log"  # git-ignored; the server's request log for this run
 
 # Hand calculation for "Goa 2026" (all INR). Share of each expense per member:
 #               Aarav     Diya      Kabir     Meera     Rohan     paid by
@@ -104,13 +105,15 @@ def remove_db_file() -> None:
 def start_server() -> subprocess.Popen:
     remove_db_file()
     env = os.environ | {"SPLITSMART_DB": str(DB_FILE)}
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT), "--log-level", "warning"],
-        cwd=ROOT,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
+    # Write the server output to a file: an unread pipe fills up and then blocks the server.
+    with SERVER_LOG.open("wb") as log_file:
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT), "--log-level", "warning"],
+            cwd=ROOT,
+            env=env,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+        )
     for _ in range(50):
         try:
             if call("GET", "/api/health")[0] == 200:
@@ -119,7 +122,8 @@ def start_server() -> subprocess.Popen:
             pass
         time.sleep(0.2)
     proc.kill()
-    raise SystemExit("Server did not start: " + proc.stdout.read().decode(errors="replace"))
+    proc.wait(timeout=10)
+    raise SystemExit("Server did not start: " + SERVER_LOG.read_text(encoding="utf-8", errors="replace"))
 
 
 BROWSERS = [
@@ -189,8 +193,16 @@ def brute_force_min_payments(values: list[int]) -> int:
 
 def run_checks() -> None:
     print("\n== Meta and frontend")
-    status, body, _ = call("GET", "/api/health")
-    check(status == 200 and body == {"status": "ok"}, "GET /api/health -> 200 ok")
+    status, body, headers = call("GET", "/api/health")
+    check(
+        status == 200 and body["status"] == "ok" and body["database"] == "ok",
+        "GET /api/health -> 200, database answers SELECT 1",
+    )
+    check(
+        body["schema"] == body["expected_schema"] is not None,
+        f"schema migrated to the latest revision ({body['schema']})",
+    )
+    check(len(headers.get("x-request-id", "")) == 32, "responses carry an X-Request-ID")
     status, body, _ = call("GET", "/")
     check(status == 200 and "SplitSmart" in body, "GET / serves the single-page app")
     check(

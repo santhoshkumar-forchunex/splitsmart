@@ -1,7 +1,9 @@
 Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
 
 == Meta and frontend
-  [PASS] GET /api/health -> 200 ok
+  [PASS] GET /api/health -> 200, database answers SELECT 1
+  [PASS] schema migrated to the latest revision (0004)
+  [PASS] responses carry an X-Request-ID
   [PASS] GET / serves the single-page app
   [PASS] static JS and CSS served
   [PASS] OpenAPI schema lists the endpoints
@@ -132,4 +134,4 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
 
 Server stopped.
 
-REAL CHECK: 91/91 checks passed
+REAL CHECK: 93/93 checks passed

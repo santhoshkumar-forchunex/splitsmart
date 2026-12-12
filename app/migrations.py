@@ -5,6 +5,7 @@ is stamped as revision 0001 (the Level 1 schema) and then upgraded, so existing 
 """
 
 import logging
+from functools import cache
 from pathlib import Path
 
 from alembic import command
@@ -25,6 +26,7 @@ def alembic_config() -> Config:
     return cfg
 
 
+@cache  # the migration files do not change while the app runs
 def head_revision() -> str:
     return ScriptDirectory.from_config(alembic_config()).get_current_head()
 

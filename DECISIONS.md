@@ -99,3 +99,14 @@
     CSP is not sent there (they load Swagger/ReDoc from a CDN and show no user data).
 40. **API responses are `Cache-Control: no-store`** (balances and account data are private);
     static files keep normal caching.
+41. **Health = readiness** (upgrade 6): `/api/health` runs `SELECT 1` and compares the database's
+    Alembic revision with the code's; it answers 503 if the database fails or the schema is behind,
+    so an uptime check or load balancer can act on the status code. A schema without Alembic (the
+    tests' `create_all`) reports `schema: null` and is accepted.
+42. **Request log**: one line per request, `method path status duration request_id`, on stderr via
+    the `splitsmart` logger (level from `SPLITSMART_LOG_LEVEL`). Query strings, headers, cookies and
+    bodies are never logged, so no tokens or passwords reach the log. 5xx lines are WARNING.
+43. **X-Request-ID**: a caller's id is reused only if it is 1–64 safe characters (no log injection);
+    otherwise a new random id is made. It is returned on every response.
+44. **real_check writes the server output to `realcheck_server.log`** (git-ignored): the old unread
+    pipe filled up once request logging was added and froze the server mid-check.

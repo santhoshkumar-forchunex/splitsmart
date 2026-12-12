@@ -18,7 +18,8 @@ def balances_by_name(client, gid):
 
 
 def test_health(client):
-    assert client.get("/api/health").json() == {"status": "ok"}
+    body = client.get("/api/health").json()
+    assert body["status"] == "ok" and body["database"] == "ok"  # details in tests/test_operations.py
 
 
 def test_frontend_is_served(client):
