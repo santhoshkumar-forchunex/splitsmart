@@ -64,11 +64,17 @@ def check(condition: bool, label: str) -> None:
     print(f"  [{'PASS' if condition else 'FAIL'}] {label}")
 
 
-def call(method: str, path: str, body=None):
+TOKENS: dict[str, str] = {}  # who -> session token
+
+
+def call(method: str, path: str, body=None, who: str | None = "owner"):
+    """HTTP call as `who` (a registered test user) or anonymously (who=None)."""
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(BASE + path, data=data, method=method)
     if data is not None:
         req.add_header("Content-Type", "application/json")
+    if who and who in TOKENS:
+        req.add_header("Authorization", f"Bearer {TOKENS[who]}")
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             raw = resp.read().decode()
@@ -155,10 +161,12 @@ def frontend_check(gid: int) -> None:
         ).stdout
     finally:
         shutil.rmtree(profile, ignore_errors=True)
-    check(all(t in dom for t in EXPECTED_PLAN), "page shows the 4 settle-up payments")
-    check(dom.count('<td class="nowrap">') == 12, "page shows 12 expense rows")
-    check("+23,922.67 INR" in dom and "-10,572.90 INR" in dom, "page shows green/red balances")
-    check("116,095.00 INR" in dom, "page shows the total trip cost")
+    # The browser has no session, so the app must show the login screen and nothing else.
+    # The logged-in UI is covered by the Playwright end-to-end tests (tests/e2e).
+    login_visible = 'id="auth-view" class="auth-view"' in dom and 'id="auth-view" class="auth-view" hidden' not in dom
+    check(login_visible, "logged-out page shows the login screen")
+    check('id="app-view" class="layout" hidden' in dom, "logged-out page hides the trips")
+    check(not any(t in dom for t in EXPECTED_PLAN), "logged-out page leaks no trip data")
     check('role="alert" hidden' in dom, "no error banner on the page")
 
 
@@ -191,6 +199,20 @@ def run_checks() -> None:
     )
     status, body, _ = call("GET", "/openapi.json")
     check(status == 200 and "/api/groups/{group_id}/settle-up" in body["paths"], "OpenAPI schema lists the endpoints")
+
+    print("\n== Accounts and access")
+    status, body, _ = call("GET", "/api/groups", who=None)
+    check(status == 401 and body["detail"] == "Please log in.", "GET /api/groups without login -> 401")
+    for who, email in (("owner", "diya@example.com"), ("friend", "kabir@example.com")):
+        payload = {"email": email, "name": who.title(), "password": "realcheck-pass-1"}
+        status, body, _ = call("POST", "/api/auth/register", payload, who=None)
+        check(status == 201 and body["token"], f"POST /api/auth/register ({email}) -> 201 + token")
+        TOKENS[who] = body["token"]
+    wrong = {"email": "diya@example.com", "password": "wrong-pass"}
+    status, body, _ = call("POST", "/api/auth/login", wrong, who=None)
+    check(status == 401 and body["detail"] == "Invalid email or password.", "wrong password -> 401, generic message")
+    status, body, _ = call("GET", "/api/auth/me")
+    check(status == 200 and body["email"] == "diya@example.com", "GET /api/auth/me with Bearer token")
 
     print("\n== Demo data")
     status, demo, _ = call("POST", "/api/demo")
@@ -400,6 +422,18 @@ def run_checks() -> None:
         detail = resp.get("detail") if isinstance(resp, dict) else resp
         short = detail if isinstance(detail, str) else "; ".join(d["msg"] for d in detail)
         check(status == expected and detail, f"{label} -> {status}: {short}")
+
+    print("\n== Invite, join and 'This is me'")
+    status, _, _ = call("GET", f"/api/groups/{gid}", who="friend")
+    check(status == 404, "another user cannot open the trip before joining (404)")
+    status, joined, _ = call("POST", "/api/groups/join", {"code": demo["invite_code"]}, who="friend")
+    check(status == 200 and joined["role"] == "member", "friend joins with the invite code as member")
+    status, me, _ = call("POST", f"/api/groups/{gid}/members/{ids['Kabir']}/claim", who="friend")
+    check(status == 200 and me["is_me"], "friend claims 'This is me' on Kabir")
+    status, body, _ = call("DELETE", f"/api/groups/{gid}", who="friend")
+    check(status == 403, f"member cannot delete the trip -> 403: {body['detail']}")
+    status, _, _ = call("GET", f"/api/groups/{gid}/balances", who="friend")
+    check(status == 200, "member can read balances")
 
     print("\n== Remove member and delete group")
     status, dee, _ = call("POST", f"/api/groups/{g2}/members", {"name": "Dee"})

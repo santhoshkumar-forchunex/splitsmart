@@ -5,6 +5,7 @@ const CATEGORIES = ["food", "travel", "stay", "fun", "other"];
 const CATEGORY_LABELS = { food: "Food", travel: "Travel", stay: "Stay", fun: "Fun", other: "Other" };
 
 const state = {
+  user: null,         // { id, email, name } once logged in
   groups: [],
   group: null,        // { id, name, currency, members: [{id, name}] }
   expenses: [],
@@ -80,6 +81,10 @@ async function api(method, path, body) {
     throw new Error("Cannot reach the SplitSmart server. Is it running?");
   }
   if (response.status === 204) return null;
+  if (response.status === 401 && !path.startsWith("/api/auth/")) {
+    showAuth();
+    throw new Error("Please log in.");
+  }
   let data = null;
   try { data = await response.json(); } catch { /* non-JSON body */ }
   if (!response.ok) throw new Error(describeError(data && data.detail, response.status));
@@ -151,6 +156,8 @@ function renderAll() {
   $("#group-view").hidden = !has;
   if (!has) return;
   renderHeader();
+  renderInvite();
+  renderMe();
   renderMembers();
   renderBalances();
   renderPlan();
@@ -179,21 +186,84 @@ function renderHeader() {
   const g = state.group;
   $("#group-name").textContent = g.name;
   $("#group-currency").textContent = g.currency;
+  $("#group-role").textContent = g.role === "owner" ? "you own this trip" : "member";
+  $("#delete-group").hidden = g.role !== "owner";
   $("#export-balances").href = `/api/groups/${g.id}/export/balances.csv`;
   $("#export-plan").href = `/api/groups/${g.id}/export/settle-up.csv`;
 }
 
+function renderInvite() {
+  const g = state.group;
+  $("#invite-code").textContent = g.invite_code;
+  $("#regen-invite").hidden = g.role !== "owner";
+}
+
+function inviteLink() {
+  return `${location.origin}/#join=${state.group.invite_code}`;
+}
+
+/** "You" card: who I am in this trip, my balance, my payments. */
+function renderMe() {
+  const g = state.group;
+  const body = $("#me-body");
+  if (g.me_member_id === null) {
+    body.replaceChildren(el("p", { class: "muted" },
+      "Which member are you? Click \"This is me\" on your name below, so SplitSmart can show what you owe."));
+    return;
+  }
+  const me = g.members.find((m) => m.id === g.me_member_id);
+  const balance = state.balances.balances.find((b) => b.member_id === me.id);
+  const cur = g.currency;
+  const net = balance ? balance.net_cents : 0;
+  const line = net > 0 ? el("span", { class: "pos" }, `you get back ${fmt(net)} ${cur}`)
+    : net < 0 ? el("span", { class: "neg" }, `you owe ${fmt(-net)} ${cur}`)
+      : el("span", {}, "you are settled up");
+  const mine = state.plan.payments.filter((p) => p.from_member_id === me.id || p.to_member_id === me.id);
+  body.replaceChildren(
+    el("p", { class: "me-line" }, `You are ${me.name}: `, line, "."),
+    mine.length
+      ? el("ul", {}, ...mine.map((p) => el("li", {}, p.from_member_id === me.id
+        ? `Pay ${p.to_name} ${p.amount} ${cur}`
+        : `${p.from_name} pays you ${p.amount} ${cur}`)))
+      : el("p", { class: "muted small" }, "No payments to make or receive."),
+  );
+}
+
 function renderMembers() {
   const members = state.group.members;
+  const isOwner = state.group.role === "owner";
+  const iHaveMember = state.group.me_member_id !== null;
+  const gid = state.group.id;
   $("#member-list").replaceChildren(...members.map((m) =>
-    el("li", {}, m.name,
-      el("button", {
-        type: "button", class: "link del", title: `Remove ${m.name}`, "aria-label": `Remove ${m.name}`,
-        onclick: (e) => run(async () => {
-          await api("DELETE", `/api/groups/${state.group.id}/members/${m.id}`);
-          await refreshAll();
-        }, e.currentTarget),
-      }, "✕"))
+    el("li", { class: m.is_me ? "me" : "" }, m.name,
+      m.is_me ? el("span", { class: "you" }, "you") : m.linked ? el("span", { class: "linked" }, "✓ joined") : null,
+      !m.linked && !iHaveMember
+        ? el("button", {
+          type: "button", class: "link", title: `I am ${m.name}`,
+          onclick: (e) => run(async () => {
+            await api("POST", `/api/groups/${gid}/members/${m.id}/claim`);
+            await refreshAll();
+          }, e.currentTarget),
+        }, "This is me")
+        : null,
+      m.is_me
+        ? el("button", {
+          type: "button", class: "link", title: "Unlink my account from this member",
+          onclick: (e) => run(async () => {
+            await api("DELETE", `/api/groups/${gid}/members/${m.id}/claim`);
+            await refreshAll();
+          }, e.currentTarget),
+        }, "Not me")
+        : null,
+      isOwner
+        ? el("button", {
+          type: "button", class: "link del", title: `Remove ${m.name}`, "aria-label": `Remove ${m.name}`,
+          onclick: (e) => run(async () => {
+            await api("DELETE", `/api/groups/${gid}/members/${m.id}`);
+            await refreshAll();
+          }, e.currentTarget),
+        }, "✕")
+        : null)
   ));
   if (!members.length) $("#member-list").append(el("li", { class: "muted" }, "Add the people on this trip."));
 
@@ -287,17 +357,20 @@ function renderExpenses() {
       el("td", {}, x.payer_name),
       el("td", { class: "num" }, fmt(x.amount_cents)),
       el("td", {}, x.split_type, el("span", { class: "splits" }, splitText)),
-      el("td", { class: "num" },
-        el("button", { type: "button", class: "link", onclick: () => startEdit(x) }, "Edit"),
-        el("button", {
-          type: "button", class: "link del",
-          onclick: (e) => run(async () => {
-            if (!confirm(`Delete "${x.description}"?`)) return;
-            await api("DELETE", `/api/groups/${state.group.id}/expenses/${x.id}`);
-            if (state.editingId === x.id) resetExpenseForm();
-            await refreshAll();
-          }, e.currentTarget),
-        }, "Delete")));
+      el("td", { class: "num" }, x.can_edit
+        ? [
+          el("button", { type: "button", class: "link", onclick: () => startEdit(x) }, "Edit"),
+          el("button", {
+            type: "button", class: "link del",
+            onclick: (e) => run(async () => {
+              if (!confirm(`Delete "${x.description}"?`)) return;
+              await api("DELETE", `/api/groups/${state.group.id}/expenses/${x.id}`);
+              if (state.editingId === x.id) resetExpenseForm();
+              await refreshAll();
+            }, e.currentTarget),
+          }, "Delete"),
+        ]
+        : el("span", { class: "muted small", title: "Only the person who added it or the trip owner can change it" }, "–")));
   });
   $("#expense-rows").replaceChildren(...rows);
   $("#no-expenses").hidden = state.expenses.length > 0;
@@ -550,10 +623,106 @@ function resetExpenseForm() {
   if (state.group) renderSplitRows({});
 }
 
+/* ---------- accounts ---------- */
+
+function showAuth() {
+  state.user = null;
+  state.group = null;
+  $("#auth-view").hidden = false;
+  $("#app-view").hidden = true;
+  $("#user-box").hidden = true;
+  $("#join-hint").hidden = !sessionStorage.getItem("pendingJoin");
+}
+
+async function showApp(user) {
+  state.user = user;
+  $("#auth-view").hidden = true;
+  $("#app-view").hidden = false;
+  $("#user-box").hidden = false;
+  $("#user-name").textContent = `${user.name} (${user.email})`;
+  $("#group-form").my_name.value = user.name;
+  const pending = sessionStorage.getItem("pendingJoin");
+  if (pending) {
+    sessionStorage.removeItem("pendingJoin");
+    const group = await api("POST", "/api/groups/join", { code: pending });
+    await loadGroups();
+    await selectGroup(group.id);
+    return;
+  }
+  await loadGroups();
+  const match = location.hash.match(/group=(\d+)/);
+  const wanted = match && state.groups.find((g) => g.id === Number(match[1]));
+  const first = wanted || state.groups[0];
+  if (first) await selectGroup(first.id);
+  else { state.group = null; renderAll(); }
+}
+
+function switchTab(register) {
+  $("#tab-login").classList.toggle("active", !register);
+  $("#tab-register").classList.toggle("active", register);
+  $("#login-form").hidden = register;
+  $("#register-form").hidden = !register;
+}
+
 /* ---------- event wiring ---------- */
 
 function wire() {
   $("#error-close").addEventListener("click", clearError);
+
+  $("#tab-login").addEventListener("click", () => switchTab(false));
+  $("#tab-register").addEventListener("click", () => switchTab(true));
+  $("#login-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    run(async () => {
+      const { user } = await api("POST", "/api/auth/login", { email: form.email.value.trim(), password: form.password.value });
+      form.reset();
+      await showApp(user);
+    }, form.querySelector("button[type=submit]"));
+  });
+  $("#register-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    run(async () => {
+      const { user } = await api("POST", "/api/auth/register", {
+        name: form.name.value.trim(), email: form.email.value.trim(), password: form.password.value,
+      });
+      form.reset();
+      await showApp(user);
+    }, form.querySelector("button[type=submit]"));
+  });
+  $("#logout").addEventListener("click", () => run(async () => {
+    await api("POST", "/api/auth/logout");
+    history.replaceState(null, "", location.pathname);
+    showAuth();
+  }));
+
+  $("#join-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    run(async () => {
+      const group = await api("POST", "/api/groups/join", { code: form.code.value.trim() });
+      form.reset();
+      await loadGroups();
+      await selectGroup(group.id);
+    }, form.querySelector("button[type=submit]"));
+  });
+
+  $("#copy-invite").addEventListener("click", (e) => run(async () => {
+    const link = inviteLink();
+    try {
+      await navigator.clipboard.writeText(link);
+      e.target.textContent = "Link copied ✓";
+    } catch {
+      window.prompt("Copy this invite link:", link);
+    }
+    setTimeout(() => { e.target.textContent = "Copy invite link"; }, 2000);
+  }));
+  $("#regen-invite").addEventListener("click", (e) => run(async () => {
+    if (!confirm("Make a new invite code? The old link will stop working.")) return;
+    await api("POST", `/api/groups/${state.group.id}/invite`);
+    await refreshAll();
+  }, e.currentTarget));
 
   $("#load-demo").addEventListener("click", (e) => run(async () => {
     const group = await api("POST", "/api/demo");
@@ -566,11 +735,14 @@ function wire() {
     const form = e.currentTarget;
     run(async () => {
       const members = form.members.value.split(",").map((s) => s.trim()).filter(Boolean);
+      const myName = form.my_name.value.trim();
       const group = await api("POST", "/api/groups", {
         name: form.name.value.trim(), currency: form.currency.value.trim(), members,
+        ...(myName ? { my_name: myName } : {}),
       });
       form.reset();
       form.currency.value = "INR";
+      form.my_name.value = state.user.name;
       await loadGroups();
       await selectGroup(group.id);
     }, form.querySelector("button[type=submit]"));
@@ -639,13 +811,16 @@ function wire() {
 async function init() {
   wire();
   $("#expense-form").date.value = today();
+  const join = location.hash.match(/join=([A-Za-z0-9-]+)/);
+  if (join) {
+    sessionStorage.setItem("pendingJoin", join[1]);
+    history.replaceState(null, "", location.pathname);
+  }
   await run(async () => {
-    await loadGroups();
-    const match = location.hash.match(/group=(\d+)/);
-    const wanted = match && state.groups.find((g) => g.id === Number(match[1]));
-    const first = wanted || state.groups[0];
-    if (first) await selectGroup(first.id);
-    else renderAll();
+    let user = null;
+    try { user = await api("GET", "/api/auth/me"); } catch { /* not logged in */ }
+    if (user) await showApp(user);
+    else showAuth();
   });
 }
 

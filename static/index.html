@@ -10,6 +10,10 @@
   <header class="topbar">
     <div class="brand">Split<span>Smart</span></div>
     <div class="tagline">Record shared trip expenses. Settle up with the fewest payments.</div>
+    <div id="user-box" class="user-box" hidden>
+      <span id="user-name"></span>
+      <button type="button" id="logout" class="link">Log out</button>
+    </div>
   </header>
 
   <div id="error" class="error" role="alert" hidden>
@@ -17,7 +21,30 @@
     <button type="button" id="error-close" class="link" aria-label="Dismiss">✕</button>
   </div>
 
-  <div class="layout">
+  <section id="auth-view" class="auth-view" hidden>
+    <div class="card auth-card">
+      <h1>Welcome to SplitSmart</h1>
+      <p class="muted">Log in or create an account. Friends join your trip with an invite link.</p>
+      <p id="join-hint" class="join-hint" hidden>Log in or sign up to join the trip you were invited to.</p>
+      <div class="tabs" role="tablist">
+        <button type="button" id="tab-login" class="tab active" role="tab">Log in</button>
+        <button type="button" id="tab-register" class="tab" role="tab">Create account</button>
+      </div>
+      <form id="login-form" class="stack">
+        <label>Email <input name="email" type="email" required autocomplete="username"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button type="submit" class="primary">Log in</button>
+      </form>
+      <form id="register-form" class="stack" hidden>
+        <label>Your name <input name="name" required maxlength="50" autocomplete="name"></label>
+        <label>Email <input name="email" type="email" required autocomplete="username"></label>
+        <label>Password (at least 8 characters) <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+        <button type="submit" class="primary">Create account</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-view" class="layout" hidden>
     <aside class="sidebar">
       <section class="card">
         <h2>Trips</h2>
@@ -27,11 +54,20 @@
       </section>
 
       <section class="card">
+        <h2>Join a trip</h2>
+        <form id="join-form" class="inline">
+          <input name="code" required maxlength="16" placeholder="Invite code" aria-label="Invite code">
+          <button type="submit" class="secondary">Join</button>
+        </form>
+      </section>
+
+      <section class="card">
         <h2>New trip</h2>
         <form id="group-form" class="stack">
           <label>Name <input name="name" required maxlength="100" placeholder="Goa 2026"></label>
           <label>Currency <input name="currency" required maxlength="3" value="INR" pattern="[A-Za-z]{3}" title="3-letter code, e.g. INR, EUR, USD"></label>
-          <label>Members <input name="members" placeholder="Aarav, Diya, Kabir"></label>
+          <label>Your name in this trip <input name="my_name" maxlength="50" placeholder="e.g. Diya"></label>
+          <label>Other members <input name="members" placeholder="Aarav, Kabir, Meera"></label>
           <button type="submit" class="primary">Create trip</button>
         </form>
       </section>
@@ -50,12 +86,30 @@
           <div>
             <h1 id="group-name"></h1>
             <span id="group-currency" class="pill"></span>
+            <span id="group-role" class="pill"></span>
           </div>
           <div class="actions">
             <a id="export-balances" class="button secondary" download>Balances CSV</a>
             <a id="export-plan" class="button secondary" download>Settle-up CSV</a>
             <button type="button" id="delete-group" class="danger">Delete trip</button>
           </div>
+        </section>
+
+        <section class="card invite">
+          <div>
+            <h2>Invite friends</h2>
+            <p class="muted small">Share this link. Friends log in, join the trip, and click "This is me" on their name.</p>
+          </div>
+          <div class="invite-row">
+            <code id="invite-code"></code>
+            <button type="button" id="copy-invite" class="secondary">Copy invite link</button>
+            <button type="button" id="regen-invite" class="link">New code</button>
+          </div>
+        </section>
+
+        <section id="me-card" class="card me-card">
+          <h2>You</h2>
+          <div id="me-body"></div>
         </section>
 
         <section class="card">

@@ -28,10 +28,45 @@ class StrictModel(BaseModel):
 # ---------- requests ----------
 
 
+EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$"
+
+
+class RegisterIn(StrictModel):
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
+    name: str = Field(min_length=1, max_length=50)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def _lower(cls, v: str) -> str:
+        return v.lower()
+
+
+class LoginIn(StrictModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def _lower(cls, v: str) -> str:
+        return v.lower()
+
+
+class JoinIn(StrictModel):
+    code: str = Field(min_length=4, max_length=16)
+
+    @field_validator("code")
+    @classmethod
+    def _upper(cls, v: str) -> str:
+        return v.upper().replace("-", "").replace(" ", "")
+
+
 class GroupCreate(StrictModel):
     name: str = Field(min_length=1, max_length=100)
     currency: str = Field(default="INR", pattern=r"^[A-Za-z]{3}$")
     members: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(default_factory=list, max_length=50)
+    # The creator's own member name: added if missing and linked to the creator's account.
+    my_name: str | None = Field(default=None, min_length=1, max_length=50)
 
     @field_validator("currency")
     @classmethod
@@ -41,6 +76,7 @@ class GroupCreate(StrictModel):
 
 class MemberCreate(StrictModel):
     name: str = Field(min_length=1, max_length=50)
+    is_me: bool = False  # link the new member to the caller's account
 
 
 class SplitIn(StrictModel):
@@ -70,9 +106,22 @@ class SettlementIn(StrictModel):
 # ---------- responses ----------
 
 
+class UserOut(BaseModel):
+    id: int
+    email: str
+    name: str
+
+
+class AuthOut(BaseModel):
+    user: UserOut
+    token: str  # also set as an HttpOnly cookie; use as "Authorization: Bearer <token>"
+
+
 class MemberOut(BaseModel):
     id: int
     name: str
+    linked: bool = False  # has an account linked ("This is me" was used)
+    is_me: bool = False  # linked to the caller
 
 
 class GroupOut(BaseModel):
@@ -81,6 +130,9 @@ class GroupOut(BaseModel):
     currency: str
     is_demo: bool
     members: list[MemberOut]
+    role: Literal["owner", "member"]
+    invite_code: str
+    me_member_id: int | None  # the member linked to the caller, if any
 
 
 class GroupListItem(BaseModel):
@@ -90,6 +142,11 @@ class GroupListItem(BaseModel):
     is_demo: bool
     member_count: int
     expense_count: int
+    role: Literal["owner", "member"]
+
+
+class InviteOut(BaseModel):
+    invite_code: str
 
 
 class ShareOut(BaseModel):
@@ -112,6 +169,7 @@ class ExpenseOut(BaseModel):
     category: Category
     split_type: SplitType
     splits: list[ShareOut]
+    can_edit: bool = True  # the caller created it or owns the trip
 
 
 class SettlementOut(BaseModel):

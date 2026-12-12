@@ -6,6 +6,13 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
   [PASS] static JS and CSS served
   [PASS] OpenAPI schema lists the endpoints
 
+== Accounts and access
+  [PASS] GET /api/groups without login -> 401
+  [PASS] POST /api/auth/register (diya@example.com) -> 201 + token
+  [PASS] POST /api/auth/register (kabir@example.com) -> 201 + token
+  [PASS] wrong password -> 401, generic message
+  [PASS] GET /api/auth/me with Bearer token
+
 == Demo data
   [PASS] POST /api/demo -> Goa 2026 with 5 members
   [PASS] GET /api/groups shows 12 expenses
@@ -36,10 +43,9 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
   [PASS] applying the plan brings every balance to 0
 
 == Frontend renders the demo (headless browser)
-  [PASS] page shows the 4 settle-up payments
-  [PASS] page shows 12 expense rows
-  [PASS] page shows green/red balances
-  [PASS] page shows the total trip cost
+  [PASS] logged-out page shows the login screen
+  [PASS] logged-out page hides the trips
+  [PASS] logged-out page leaks no trip data
   [PASS] no error banner on the page
 
 == Summary and CSV export
@@ -89,6 +95,13 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
   [PASS] unknown expense -> 404: Expense 99999 not found in this group.
   [PASS] unknown settlement -> 404: Settlement 99999 not found in this group.
 
+== Invite, join and 'This is me'
+  [PASS] another user cannot open the trip before joining (404)
+  [PASS] friend joins with the invite code as member
+  [PASS] friend claims 'This is me' on Kabir
+  [PASS] member cannot delete the trip -> 403: Only the trip owner can delete the trip.
+  [PASS] member can read balances
+
 == Remove member and delete group
   [PASS] DELETE unused member
   [PASS] DELETE group
@@ -96,4 +109,4 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
 
 Server stopped.
 
-REAL CHECK: 65/65 checks passed
+REAL CHECK: 74/74 checks passed

@@ -57,3 +57,19 @@
 23. **Backup first**: the user's demo database was copied to `splitsmart-backup-before-level2.db`
     before any schema change (the running demo server on port 8000 migrates it on reload).
 
+24. **Migrations** (upgrade 1): Alembic in `migrations/` (not `alembic/`, which would shadow the
+    package). A Level-1 database without `alembic_version` is stamped `0001` and upgraded; tests
+    build the schema with `create_all` and a test asserts migrations produce the same schema.
+25. **Passwords** are hashed with scrypt from the standard library (no extra package); a dummy
+    hash is checked for unknown emails so login time does not reveal which emails exist.
+26. **Sessions** are random 32-byte tokens; only their SHA-256 is stored. 30-day expiry. HttpOnly
+    SameSite=Strict cookie (the `Secure` flag is opt-in with `SPLITSMART_SECURE_COOKIES=1`,
+    because the local demo runs on plain http).
+27. **Access errors**: a trip you cannot see answers 404 (no existence leak); an action you are not
+    allowed to do on a trip you can see answers 403.
+28. **Invite codes**: 10 characters from an alphabet without look-alikes (0/O, 1/I/L); the join
+    endpoint ignores case, spaces and dashes. The owner can regenerate the code to revoke it.
+29. **Legacy data**: the first registered account becomes the owner of trips created before
+    accounts existed, so the user's Level-1 demo data stays reachable.
+30. **Query cap** in the N+1 test raised from 6 to 8: auth adds a session lookup and an access
+    lookup per request; the count is still constant in the number of expenses.

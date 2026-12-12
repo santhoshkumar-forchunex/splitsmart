@@ -6,13 +6,14 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Expense, ExpenseShare, Group, Member
+from app.models import Expense, ExpenseShare, Group, GroupAccess, Member, User
 from app.services.money import to_cents
 from app.services.splits import SplitRequest, compute_shares
 
 DEMO_NAME = "Goa 2026"
 DEMO_CURRENCY = "INR"
 DEMO_MEMBERS = ["Aarav", "Diya", "Kabir", "Meera", "Rohan"]
+DEMO_ME = "Diya"  # the person loading the demo plays the organiser
 ALL = DEMO_MEMBERS
 
 # (description, amount, payer, date, category, split_type, participants)
@@ -73,14 +74,20 @@ DEMO_EXPENSES = [
 ]
 
 
-def load_demo(db: Session) -> Group:
-    """Replace any previous demo group with a fresh "Goa 2026" group."""
-    for old in db.scalars(select(Group).where(Group.is_demo.is_(True))).all():
+def load_demo(db: Session, user: User) -> Group:
+    """Replace this user's previous demo trip with a fresh "Goa 2026" trip they own (as Diya)."""
+    owned_demos = (
+        select(Group)
+        .join(GroupAccess, GroupAccess.group_id == Group.id)
+        .where(Group.is_demo.is_(True), GroupAccess.user_id == user.id, GroupAccess.role == "owner")
+    )
+    for old in db.scalars(owned_demos).all():
         db.delete(old)
     db.flush()
 
     group = Group(name=DEMO_NAME, currency=DEMO_CURRENCY, is_demo=True)
-    group.members = [Member(name=n) for n in DEMO_MEMBERS]
+    group.members = [Member(name=n, user_id=user.id if n == DEMO_ME else None) for n in DEMO_MEMBERS]
+    group.access = [GroupAccess(user_id=user.id, role="owner")]
     db.add(group)
     db.flush()
     by_name = {m.name: m.id for m in group.members}
@@ -103,6 +110,7 @@ def load_demo(db: Session) -> Group:
                 date=date.fromisoformat(day),
                 category=category,
                 split_type=split_type,
+                created_by_user_id=user.id,
                 shares=[
                     ExpenseShare(member_id=s.member_id, share_cents=s.share_cents, percent_bp=s.percent_bp)
                     for s in shares

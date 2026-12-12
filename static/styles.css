@@ -139,3 +139,22 @@ td .splits { display: block; color: var(--ink-2); font-size: .78rem; }
 #category-chart { width: 100%; display: block; }
 .chart-tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--surface); padding: .35rem .55rem; border-radius: 6px; font-size: .8rem; white-space: nowrap; transform: translate(-50%, -110%); }
 .chart-tip[hidden] { display: none; }
+
+.user-box { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.auth-view { display: flex; justify-content: center; padding: 3rem 1rem; }
+.auth-card { width: 100%; max-width: 420px; }
+.tabs { display: flex; gap: .3rem; margin: 1rem 0; border-bottom: 1px solid var(--line); }
+.tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; color: var(--ink-2); padding: .5rem .8rem; }
+.tab.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.join-hint { background: var(--pos-bg); color: var(--pos); padding: .5rem .7rem; border-radius: 7px; font-size: .9rem; }
+.invite { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.invite h2 { margin-bottom: .2rem; }
+.invite p { margin: 0; }
+.invite-row { display: flex; align-items: center; gap: .5rem; }
+.invite-row code { font-size: 1.05rem; letter-spacing: .08em; padding: .35rem .6rem; background: var(--bg); border: 1px dashed var(--line); border-radius: 7px; }
+.me-card { border-left: 4px solid var(--accent); }
+.me-card .me-line { font-size: 1.05rem; margin: .2rem 0 .6rem; }
+.me-card ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.chips li.me { border-color: var(--accent); }
+.chips .you { font-size: .72rem; color: var(--accent); font-weight: 600; margin-left: .2rem; }
+.chips .linked { font-size: .72rem; color: var(--ink-2); margin-left: .2rem; }

@@ -701,4 +701,4 @@ def test_read_endpoints_use_a_constant_number_of_queries(client):
     finally:
         event.remove(client.engine, "before_cursor_execute", count)
     assert after == before, (before, after)
-    assert max(after.values()) <= 6, after
+    assert max(after.values()) <= 8, after  # 5 data queries + session and access lookups (Level 2)

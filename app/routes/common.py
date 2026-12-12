@@ -1,35 +1,78 @@
-"""Shared helpers for the routers: lookups that 404 and model-to-schema conversion."""
+"""Shared helpers for the routers: access checks that 404/403 and model-to-schema conversion."""
+
+from dataclasses import dataclass
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import Expense, Group, Settlement
+from app.models import Expense, Group, GroupAccess, Settlement, User
 from app.schemas import ExpenseOut, GroupOut, MemberOut, SettlementOut, ShareOut
 from app.services.money import format_basis_points, format_cents
 
 
-def get_group_or_404(db: Session, group_id: int) -> Group:
+@dataclass(frozen=True)
+class Access:
+    """A group opened by a user, with that user's role and member (if linked)."""
+
+    group: Group
+    user: User
+    role: str
+
+    @property
+    def is_owner(self) -> bool:
+        return self.role == "owner"
+
+    @property
+    def me_member_id(self) -> int | None:
+        return next((m.id for m in self.group.members if m.user_id == self.user.id), None)
+
+    def require_owner(self, action: str) -> None:
+        if not self.is_owner:
+            raise HTTPException(status_code=403, detail=f"Only the trip owner can {action}.")
+
+
+def group_access(db: Session, group_id: int, user: User) -> Access:
+    """Open a group for `user`. Unknown and inaccessible groups both answer 404, so the
+    response does not reveal whether a trip exists."""
     group = db.get(Group, group_id)
-    if group is None:
+    row = None if group is None else next((a for a in group.access if a.user_id == user.id), None)
+    if row is None:
         raise HTTPException(status_code=404, detail=f"Group {group_id} not found.")
-    return group
+    return Access(group=group, user=user, role=row.role)
+
+
+def grant(group: Group, user: User, role: str) -> GroupAccess:
+    row = GroupAccess(user_id=user.id, role=role)
+    group.access.append(row)
+    return row
 
 
 def member_names(group: Group) -> dict[int, str]:
     return {m.id: m.name for m in group.members}
 
 
-def group_out(group: Group) -> GroupOut:
+def group_out(access: Access) -> GroupOut:
+    group, user = access.group, access.user
     return GroupOut(
         id=group.id,
         name=group.name,
         currency=group.currency,
         is_demo=group.is_demo,
-        members=[MemberOut(id=m.id, name=m.name) for m in group.members],
+        members=[
+            MemberOut(id=m.id, name=m.name, linked=m.user_id is not None, is_me=m.user_id == user.id)
+            for m in group.members
+        ],
+        role=access.role,
+        invite_code=group.invite_code,
+        me_member_id=access.me_member_id,
     )
 
 
-def expense_out(expense: Expense, names: dict[int, str]) -> ExpenseOut:
+def can_edit_expense(access: Access, expense: Expense) -> bool:
+    return access.is_owner or expense.created_by_user_id == access.user.id
+
+
+def expense_out(expense: Expense, names: dict[int, str], access: Access | None = None) -> ExpenseOut:
     return ExpenseOut(
         id=expense.id,
         group_id=expense.group_id,
@@ -51,6 +94,7 @@ def expense_out(expense: Expense, names: dict[int, str]) -> ExpenseOut:
             )
             for s in expense.shares
         ],
+        can_edit=True if access is None else can_edit_expense(access, expense),
     )
 
 

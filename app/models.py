@@ -1,5 +1,6 @@
 """SQLAlchemy models. All money is stored as integer cents, percentages as basis points."""
 
+import secrets
 from datetime import UTC, date, datetime
 
 from sqlalchemy import (
@@ -17,10 +18,60 @@ from app.database import Base
 
 CATEGORIES = ("food", "travel", "stay", "fun", "other")
 SPLIT_TYPES = ("equal", "exact", "percent")
+ROLES = ("owner", "member")
+INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I: easy to read aloud
 
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def new_invite_code() -> str:
+    return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(10))
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(50))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class AuthSession(Base):
+    """A login session. Only the SHA-256 of the token is stored."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship(lazy="joined")
+
+
+class GroupAccess(Base):
+    """Which user may open which group, and with which role."""
+
+    __tablename__ = "group_access"
+    __table_args__ = (
+        UniqueConstraint("group_id", "user_id", name="uq_access_group_user"),
+        CheckConstraint("role IN ('owner','member')", name="ck_access_role"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(10))
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    group: Mapped["Group"] = relationship(back_populates="access")
+    user: Mapped[User] = relationship()
 
 
 class Group(Base):
@@ -32,6 +83,7 @@ class Group(Base):
     currency: Mapped[str] = mapped_column(String(3))
     is_demo: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    invite_code: Mapped[str] = mapped_column(String(16), unique=True, index=True, default=new_invite_code)
 
     # Order matters for deletes: settlements and expenses reference members.
     # lazy="selectin" loads each collection in one query (no N+1 per expense).
@@ -44,18 +96,24 @@ class Group(Base):
     members: Mapped[list["Member"]] = relationship(
         back_populates="group", cascade="all, delete-orphan", lazy="selectin", order_by="Member.id"
     )
+    access: Mapped[list[GroupAccess]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", lazy="selectin", order_by="GroupAccess.id"
+    )
 
 
 class Member(Base):
     __tablename__ = "members"
     __table_args__ = (
         UniqueConstraint("group_id", "name", name="uq_member_name"),
+        UniqueConstraint("group_id", "user_id", name="uq_member_user"),  # one member per user per group
         {"sqlite_autoincrement": True},
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(50))
+    # The account of the person this member is ("This is me"); None for friends without an account.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_members_user_id"), nullable=True)
 
     group: Mapped[Group] = relationship(back_populates="members")
 
@@ -78,6 +136,9 @@ class Expense(Base):
     category: Mapped[str] = mapped_column(String(10))
     split_type: Mapped[str] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", name="fk_expenses_created_by"), nullable=True
+    )
 
     group: Mapped[Group] = relationship(back_populates="expenses")
     payer: Mapped[Member] = relationship()

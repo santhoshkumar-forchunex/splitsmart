@@ -6,9 +6,10 @@ import re
 
 from fastapi import APIRouter, Response
 
+from app.auth import CurrentUser
 from app.database import DbSession
 from app.models import Group
-from app.routes.common import get_group_or_404, member_names
+from app.routes.common import group_access, member_names
 from app.schemas import (
     BalanceOut,
     BalancesOut,
@@ -83,18 +84,18 @@ def _settle_up(group: Group) -> SettleUpOut:
 
 
 @router.get("/balances", response_model=BalancesOut)
-def get_balances(group_id: int, db: DbSession):
-    return _balances(get_group_or_404(db, group_id))
+def get_balances(group_id: int, user: CurrentUser, db: DbSession):
+    return _balances(group_access(db, group_id, user).group)
 
 
 @router.get("/settle-up", response_model=SettleUpOut)
-def get_settle_up(group_id: int, db: DbSession):
-    return _settle_up(get_group_or_404(db, group_id))
+def get_settle_up(group_id: int, user: CurrentUser, db: DbSession):
+    return _settle_up(group_access(db, group_id, user).group)
 
 
 @router.get("/summary", response_model=SummaryOut)
-def get_summary(group_id: int, db: DbSession):
-    group = get_group_or_404(db, group_id)
+def get_summary(group_id: int, user: CurrentUser, db: DbSession):
+    group = group_access(db, group_id, user).group
     s = compute_summary(group)
     spender = (
         MemberOut(id=s.biggest_spender_id, name=s.biggest_spender_name) if s.biggest_spender_id is not None else None
@@ -139,8 +140,8 @@ def _csv_response(rows: list[list[str]], filename: str) -> Response:
 
 
 @router.get("/export/balances.csv")
-def export_balances(group_id: int, db: DbSession):
-    group = get_group_or_404(db, group_id)
+def export_balances(group_id: int, user: CurrentUser, db: DbSession):
+    group = group_access(db, group_id, user).group
     data = _balances(group)
     rows = [
         [
@@ -171,8 +172,8 @@ def export_balances(group_id: int, db: DbSession):
 
 
 @router.get("/export/settle-up.csv")
-def export_settle_up(group_id: int, db: DbSession):
-    group = get_group_or_404(db, group_id)
+def export_settle_up(group_id: int, user: CurrentUser, db: DbSession):
+    group = group_access(db, group_id, user).group
     plan = _settle_up(group)
     rows = [["from", "to", "amount", "currency", "instruction"]]
     for p in plan.payments:

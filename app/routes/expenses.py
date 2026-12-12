@@ -3,9 +3,10 @@
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from app.auth import CurrentUser
 from app.database import DbSession
 from app.models import Expense, ExpenseShare, Group
-from app.routes.common import expense_out, get_group_or_404, member_names
+from app.routes.common import Access, can_edit_expense, expense_out, group_access, member_names
 from app.schemas import ExpenseIn, ExpenseOut
 from app.services.money import to_cents
 from app.services.splits import SplitError, SplitRequest, compute_shares
@@ -47,44 +48,54 @@ def _apply(db: Session, group: Group, expense: Expense, body: ExpenseIn) -> None
     ]
 
 
+def _require_edit(access: Access, expense: Expense, action: str) -> None:
+    if not can_edit_expense(access, expense):
+        raise HTTPException(
+            status_code=403, detail=f"Only the person who added this expense or the trip owner can {action} it."
+        )
+
+
 @router.get("", response_model=list[ExpenseOut])
-def list_expenses(group_id: int, db: DbSession):
-    group = get_group_or_404(db, group_id)
-    names = member_names(group)
-    ordered = sorted(group.expenses, key=lambda e: (e.date, e.id), reverse=True)
-    return [expense_out(e, names) for e in ordered]
+def list_expenses(group_id: int, user: CurrentUser, db: DbSession):
+    access = group_access(db, group_id, user)
+    names = member_names(access.group)
+    ordered = sorted(access.group.expenses, key=lambda e: (e.date, e.id), reverse=True)
+    return [expense_out(e, names, access) for e in ordered]
 
 
 @router.post("", response_model=ExpenseOut, status_code=status.HTTP_201_CREATED)
-def create_expense(group_id: int, body: ExpenseIn, db: DbSession):
-    group = get_group_or_404(db, group_id)
-    expense = Expense(group_id=group.id)
-    _apply(db, group, expense, body)
+def create_expense(group_id: int, body: ExpenseIn, user: CurrentUser, db: DbSession):
+    access = group_access(db, group_id, user)
+    expense = Expense(group_id=access.group.id, created_by_user_id=user.id)
+    _apply(db, access.group, expense, body)
     db.add(expense)
     db.commit()
     db.refresh(expense)
-    return expense_out(expense, member_names(group))
+    return expense_out(expense, member_names(access.group), access)
 
 
 @router.get("/{expense_id}", response_model=ExpenseOut)
-def get_expense(group_id: int, expense_id: int, db: DbSession):
-    group = get_group_or_404(db, group_id)
-    return expense_out(_get_expense_or_404(db, group, expense_id), member_names(group))
+def get_expense(group_id: int, expense_id: int, user: CurrentUser, db: DbSession):
+    access = group_access(db, group_id, user)
+    return expense_out(_get_expense_or_404(db, access.group, expense_id), member_names(access.group), access)
 
 
 @router.put("/{expense_id}", response_model=ExpenseOut)
-def update_expense(group_id: int, expense_id: int, body: ExpenseIn, db: DbSession):
-    group = get_group_or_404(db, group_id)
-    expense = _get_expense_or_404(db, group, expense_id)
-    _apply(db, group, expense, body)
+def update_expense(group_id: int, expense_id: int, body: ExpenseIn, user: CurrentUser, db: DbSession):
+    access = group_access(db, group_id, user)
+    expense = _get_expense_or_404(db, access.group, expense_id)
+    _require_edit(access, expense, "edit")
+    _apply(db, access.group, expense, body)
     db.commit()
     db.refresh(expense)
-    return expense_out(expense, member_names(group))
+    return expense_out(expense, member_names(access.group), access)
 
 
 @router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_expense(group_id: int, expense_id: int, db: DbSession):
-    group = get_group_or_404(db, group_id)
-    db.delete(_get_expense_or_404(db, group, expense_id))
+def delete_expense(group_id: int, expense_id: int, user: CurrentUser, db: DbSession):
+    access = group_access(db, group_id, user)
+    expense = _get_expense_or_404(db, access.group, expense_id)
+    _require_edit(access, expense, "delete")
+    db.delete(expense)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
