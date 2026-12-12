@@ -75,3 +75,50 @@ def test_join_race_same_user(client, other_client, trip, monkeypatch):
     monkeypatch.setattr(groups_routes, "grant", grant_after_concurrent_join)
     r = other_client.post("/api/groups/join", json={"code": trip["group"]["invite_code"]})
     assert r.status_code == 200 and r.json()["role"] == "member"
+
+
+def test_level2_read_endpoints_use_a_constant_number_of_queries(client, other_client, trip):
+    """Review iteration 3: payments (with recorder/decider names), history and the trip itself
+    must not run more queries as they grow (no N+1)."""
+    from sqlalchemy import event
+
+    gid, ids = trip["id"], trip["ids"]
+    client.post(f"/api/groups/{gid}/members/{ids['Asha']}/claim")
+    other_client.post("/api/groups/join", json={"code": trip["group"]["invite_code"]})
+    other_client.post(f"/api/groups/{gid}/members/{ids['Ben']}/claim")
+    counter = {"n": 0}
+
+    def count(*_args, **_kwargs):
+        counter["n"] += 1
+
+    def queries(path):
+        counter["n"] = 0
+        assert client.get(path).status_code == 200
+        return counter["n"]
+
+    def add_payments(n):
+        for i in range(n):
+            payer = other_client if i % 2 else client  # two different recorders
+            frm = ids["Ben"] if i % 2 else ids["Chen"]
+            s = payer.post(
+                f"/api/groups/{gid}/settlements",
+                json={"from_member_id": frm, "to_member_id": ids["Asha"], "amount": "1.00"},
+            ).json()
+            if s["status"] == "pending":
+                client.post(f"/api/groups/{gid}/settlements/{s['id']}/confirm")
+
+    paths = [f"/api/groups/{gid}{p}" for p in ("", "/settlements", "/activity", "/balances", "/settle-up")]
+    add_payments(2)
+    event.listen(client.engine, "before_cursor_execute", count)
+    try:
+        before = {p: queries(p) for p in paths}
+        event.remove(client.engine, "before_cursor_execute", count)
+        add_payments(12)
+        event.listen(client.engine, "before_cursor_execute", count)
+        after = {p: queries(p) for p in paths}
+    finally:
+        event.remove(client.engine, "before_cursor_execute", count)
+    assert after == before, (before, after)
+    assert max(after.values()) <= 8, after
+    # The history only needs the access row, not the whole trip: session + access + activity.
+    assert after[f"/api/groups/{gid}/activity"] <= 3, after

@@ -45,3 +45,21 @@ Checked and fine: deleting or reloading a demo trip removes its history (databas
 | 3 | Two separate boxes: "Did you receive this money?" for my own payments, and "As trip owner, confirm for friends without an account: did they receive this money?" for the others. | Same E2E test (checks both texts) |
 
 Results: **335 passed** (was 333), real check **93/93**, ruff clean.
+
+## Level 2 – Iteration 3 – Findings
+
+| # | Area | Finding | Impact |
+|---|---|---|---|
+| 1 | Performance | Nothing checked that the Level 2 read endpoints (trip, payments with recorder/decider names, history) keep a constant number of queries. A probe with 2 and then 14 payments from two recorders showed constant counts. But the history used 9 queries: its access check loaded the whole trip (members, expenses, shares, payments) only to answer "may this user see it?". | The history panel, loaded on every refresh, did needless work that grows with the trip's size. |
+| 2 | Real check robustness | During the iteration 3 run, headless Edge hung on its `--dump-dom` step for 60 s. The timeout exception ended the **whole** real check, so no results were written for the API checks after it. | One flaky browser start hid all the other results. |
+
+## Level 2 – Iteration 3 – Fixes and results
+
+| # | Fix | Test |
+|---|---|---|
+| 1 | New `require_access()` in `app/routes/common.py`: reads only the access row. The history endpoint uses it, going from 9 queries to 3 (session, access, activity). The other endpoints need the loaded trip and keep `group_access()`. | `test_level2_read_endpoints_use_a_constant_number_of_queries` (equal counts at 2 and 14 payments; history ≤ 3) |
+| 2 | The browser step retries once. If the browser hangs again it prints `[SKIP]` with the reason, and the API checks carry on (the UI is covered by the E2E tests). Leftover browser processes were checked: none. | Real check rerun: 93/93 |
+
+Results: **336 passed** (was 335), real check **93/93**, ruff clean, coverage 99 %.
+
+The loop stops here: three iterations is the maximum, and iteration 3 found no correctness bug in the app itself.

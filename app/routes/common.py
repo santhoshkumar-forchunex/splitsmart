@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Expense, Group, GroupAccess, Settlement, User
@@ -39,6 +40,15 @@ def group_access(db: Session, group_id: int, user: User) -> Access:
     if row is None:
         raise HTTPException(status_code=404, detail=f"Group {group_id} not found.")
     return Access(group=group, user=user, role=row.role)
+
+
+def require_access(db: Session, group_id: int, user: User) -> str:
+    """Like `group_access`, but only checks the access row and returns the role: one query,
+    without loading the trip's members, expenses and payments."""
+    role = db.scalar(select(GroupAccess.role).where(GroupAccess.group_id == group_id, GroupAccess.user_id == user.id))
+    if role is None:
+        raise HTTPException(status_code=404, detail=f"Group {group_id} not found.")
+    return role
 
 
 def grant(group: Group, user: User, role: str) -> GroupAccess:

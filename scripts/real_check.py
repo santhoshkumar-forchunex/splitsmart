@@ -146,25 +146,34 @@ def frontend_check(gid: int) -> None:
         print("  [SKIP] no Edge/Chrome found; frontend render check skipped")
         return
     profile = ROOT / ".realcheck-browser"
-    try:
-        dom = subprocess.run(
-            [
-                browser,
-                "--headless=new",
-                "--disable-gpu",
-                f"--user-data-dir={profile}",
-                "--virtual-time-budget=5000",
-                "--dump-dom",
-                f"{BASE}/#group={gid}",
-            ],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=60,
-        ).stdout
-    finally:
-        shutil.rmtree(profile, ignore_errors=True)
+    dom = None
+    for attempt in (1, 2):  # a headless browser occasionally hangs on Windows: retry once
+        try:
+            dom = subprocess.run(
+                [
+                    browser,
+                    "--headless=new",
+                    "--disable-gpu",
+                    f"--user-data-dir={profile}",
+                    "--virtual-time-budget=5000",
+                    "--dump-dom",
+                    f"{BASE}/#group={gid}",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=60,
+            ).stdout
+            break
+        except subprocess.TimeoutExpired:
+            print(f"  [WARN] headless browser did not answer within 60 s (attempt {attempt})")
+        finally:
+            shutil.rmtree(profile, ignore_errors=True)
+    if dom is None:
+        # The browser, not the app, failed; the API checks continue. The E2E tests cover the UI.
+        print("  [SKIP] frontend render check skipped: the headless browser hung twice")
+        return
     # The browser has no session, so the app must show the login screen and nothing else.
     # The logged-in UI is covered by the Playwright end-to-end tests (tests/e2e).
     login_visible = 'id="auth-view" class="auth-view"' in dom and 'id="auth-view" class="auth-view" hidden' not in dom

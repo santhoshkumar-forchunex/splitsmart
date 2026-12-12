@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query
 
 from app.auth import CurrentUser
 from app.database import DbSession
-from app.routes.common import group_access
+from app.routes.common import require_access
 from app.schemas import ActivityOut
 from app.services.activity import recent
 
@@ -28,7 +28,7 @@ def list_activity(
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ):
-    group_access(db, group_id, user)
+    require_access(db, group_id, user)
     return [
         ActivityOut(
             id=a.id,
