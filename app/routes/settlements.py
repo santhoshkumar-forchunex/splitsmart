@@ -16,9 +16,16 @@ from app.routes.common import (
     settlement_out,
 )
 from app.schemas import SettlementIn, SettlementOut
-from app.services.money import to_cents
+from app.services.activity import record
+from app.services.money import format_cents, to_cents
 
 router = APIRouter(prefix="/api/groups/{group_id}/settlements", tags=["settlements"])
+
+
+def _describe(access: Access, s: Settlement) -> str:
+    names = member_names(access.group)
+    amount = f"{format_cents(s.amount_cents)} {access.group.currency}"
+    return f"{names[s.from_member_id]} → {names[s.to_member_id]} {amount}"
 
 
 def _find(access: Access, settlement_id: int) -> Settlement:
@@ -63,6 +70,8 @@ def create_settlement(group_id: int, body: SettlementIn, user: CurrentUser, db: 
         settlement.decided_by_user_id = user.id
         settlement.decided_at = datetime.now(UTC)
     group.settlements.append(settlement)
+    state = "confirmed" if settlement.status == "confirmed" else "awaiting confirmation"
+    record(db, group, user, "payment_recorded", f"recorded payment {_describe(access, settlement)} ({state})")
     db.commit()
     db.refresh(settlement)
     return settlement_out(settlement, names, access)
@@ -82,6 +91,8 @@ def _decide(group_id: int, settlement_id: int, user: User, db, new_status: str) 
     settlement.status = new_status
     settlement.decided_by_user_id = user.id
     settlement.decided_at = datetime.now(UTC)
+    verb = "confirmed" if new_status == "confirmed" else "rejected (money not received)"
+    record(db, access.group, user, f"payment_{new_status}", f"{verb} payment {_describe(access, settlement)}")
     db.commit()
     db.refresh(settlement)
     return settlement_out(settlement, member_names(access.group), access)
@@ -107,6 +118,13 @@ def delete_settlement(group_id: int, settlement_id: int, user: CurrentUser, db: 
             detail="Only the trip owner can delete a confirmed payment. The person who recorded a payment "
             "can delete it while it is pending or rejected.",
         )
+    record(
+        db,
+        access.group,
+        user,
+        "payment_deleted",
+        f"deleted {settlement.status} payment {_describe(access, settlement)}",
+    )
     access.group.settlements.remove(settlement)
     db.delete(settlement)
     db.commit()

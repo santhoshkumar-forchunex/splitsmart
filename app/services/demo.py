@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Expense, ExpenseShare, Group, GroupAccess, Member, User
+from app.services.activity import record
 from app.services.money import to_cents
 from app.services.splits import SplitRequest, compute_shares
 
@@ -117,6 +118,9 @@ def load_demo(db: Session, user: User) -> Group:
                 ],
             )
         )
+    record(
+        db, group, user, "demo_loaded", f"loaded the demo trip with {len(DEMO_EXPENSES)} expenses (you are {DEMO_ME})"
+    )
     db.commit()
     db.refresh(group)
     return group

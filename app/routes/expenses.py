@@ -8,7 +8,8 @@ from app.database import DbSession
 from app.models import Expense, ExpenseShare, Group
 from app.routes.common import Access, can_edit_expense, expense_out, group_access, member_names
 from app.schemas import ExpenseIn, ExpenseOut
-from app.services.money import to_cents
+from app.services.activity import record
+from app.services.money import format_cents, to_cents
 from app.services.splits import SplitError, SplitRequest, compute_shares
 
 router = APIRouter(prefix="/api/groups/{group_id}/expenses", tags=["expenses"])
@@ -48,6 +49,11 @@ def _apply(db: Session, group: Group, expense: Expense, body: ExpenseIn) -> None
     ]
 
 
+def _describe(group: Group, expense: Expense) -> str:
+    payer = member_names(group)[expense.payer_id]
+    return f"'{expense.description}' {format_cents(expense.amount_cents)} {group.currency}, paid by {payer}"
+
+
 def _require_edit(access: Access, expense: Expense, action: str) -> None:
     if not can_edit_expense(access, expense):
         raise HTTPException(
@@ -69,6 +75,7 @@ def create_expense(group_id: int, body: ExpenseIn, user: CurrentUser, db: DbSess
     expense = Expense(group_id=access.group.id, created_by_user_id=user.id)
     _apply(db, access.group, expense, body)
     db.add(expense)
+    record(db, access.group, user, "expense_added", f"added {_describe(access.group, expense)}")
     db.commit()
     db.refresh(expense)
     return expense_out(expense, member_names(access.group), access)
@@ -85,7 +92,12 @@ def update_expense(group_id: int, expense_id: int, body: ExpenseIn, user: Curren
     access = group_access(db, group_id, user)
     expense = _get_expense_or_404(db, access.group, expense_id)
     _require_edit(access, expense, "edit")
+    before = _describe(access.group, expense)
     _apply(db, access.group, expense, body)
+    after = _describe(access.group, expense)
+    record(
+        db, access.group, user, "expense_edited", f"edited {before}" + (f" → now {after}" if after != before else "")
+    )
     db.commit()
     db.refresh(expense)
     return expense_out(expense, member_names(access.group), access)
@@ -96,6 +108,7 @@ def delete_expense(group_id: int, expense_id: int, user: CurrentUser, db: DbSess
     access = group_access(db, group_id, user)
     expense = _get_expense_or_404(db, access.group, expense_id)
     _require_edit(access, expense, "delete")
+    record(db, access.group, user, "expense_deleted", f"deleted {_describe(access.group, expense)}")
     db.delete(expense)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

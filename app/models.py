@@ -196,3 +196,22 @@ class Settlement(Base):
     to_member: Mapped[Member] = relationship(foreign_keys=[to_member_id])
     created_by: Mapped["User | None"] = relationship(foreign_keys=[created_by_user_id], lazy="selectin")
     decided_by: Mapped["User | None"] = relationship(foreign_keys=[decided_by_user_id], lazy="selectin")
+
+
+class Activity(Base):
+    """One change to a trip. `user_name` is a copy, so the history still reads well if names change."""
+
+    __tablename__ = "activity"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", name="fk_activity_user_id", ondelete="SET NULL"), nullable=True
+    )
+    user_name: Mapped[str] = mapped_column(String(50))
+    action: Mapped[str] = mapped_column(String(30))
+    summary: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    group: Mapped[Group] = relationship()

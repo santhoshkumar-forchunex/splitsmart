@@ -5,6 +5,7 @@ both the exact integer cents (`*_cents`) and a formatted string for display.
 """
 
 from datetime import date as Date
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -248,3 +249,12 @@ class SummaryOut(BaseModel):
     biggest_spender: MemberOut | None
     biggest_spender_paid_cents: int
     biggest_spender_paid: str
+
+
+class ActivityOut(BaseModel):
+    id: int
+    at: datetime
+    user_name: str
+    is_me: bool
+    action: str  # e.g. expense_added, payment_confirmed (see app/routes for the full list)
+    summary: str  # human-readable, e.g. "added 'Dinner' 1,200.00 INR, paid by Asha"

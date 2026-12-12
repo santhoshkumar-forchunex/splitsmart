@@ -13,6 +13,7 @@ const state = {
   plan: null,
   settlements: [],
   summary: null,
+  activity: [],       // newest first
   editingId: null,    // expense id being edited, or null
 };
 
@@ -130,15 +131,16 @@ async function selectGroup(id) {
 
 async function refreshGroupData() {
   const id = state.group.id;
-  const [group, expenses, balances, plan, settlements, summary] = await Promise.all([
+  const [group, expenses, balances, plan, settlements, summary, activity] = await Promise.all([
     api("GET", `/api/groups/${id}`),
     api("GET", `/api/groups/${id}/expenses`),
     api("GET", `/api/groups/${id}/balances`),
     api("GET", `/api/groups/${id}/settle-up`),
     api("GET", `/api/groups/${id}/settlements`),
     api("GET", `/api/groups/${id}/summary`),
+    api("GET", `/api/groups/${id}/activity?limit=50`),
   ]);
-  Object.assign(state, { group, expenses, balances, plan, settlements, summary });
+  Object.assign(state, { group, expenses, balances, plan, settlements, summary, activity });
   renderAll();
 }
 
@@ -165,6 +167,7 @@ function renderAll() {
   renderExpenses();
   renderSplitRows();
   renderSummary();
+  renderActivity();
 }
 
 function renderGroupList() {
@@ -386,6 +389,25 @@ function decidedText(s) {
   const by = s.recorded_by ? `Recorded by ${s.recorded_by}.` : "";
   const decided = s.decided_by ? ` ${s.status === "rejected" ? "Rejected" : "Confirmed"} by ${s.decided_by}.` : "";
   return (by + decided).trim();
+}
+
+/** "5 min ago", "yesterday", or a date. */
+function timeAgo(iso) {
+  const then = new Date(iso);
+  const seconds = Math.max(0, (Date.now() - then.getTime()) / 1000);
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  if (seconds < 172800) return "yesterday";
+  return then.toLocaleDateString();
+}
+
+function renderActivity() {
+  $("#activity-list").replaceChildren(...state.activity.map((a) =>
+    el("li", {},
+      el("span", {}, el("strong", {}, a.is_me ? "You" : a.user_name), " ", a.summary),
+      el("time", { class: "muted small", datetime: a.at, title: new Date(a.at).toLocaleString() }, timeAgo(a.at)))));
+  $("#no-activity").hidden = state.activity.length > 0;
 }
 
 function renderExpenses() {

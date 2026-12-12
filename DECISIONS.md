@@ -82,3 +82,9 @@
     pending or rejected (so a mistaken claim can be withdrawn), not after the receiver confirmed it.
 34. **A decision is final**: confirming or rejecting a payment that is not pending answers 409. To
     correct a confirmed payment the owner deletes it and it is recorded again.
+35. **Activity history** (upgrade 4) is written in the same transaction as the change, so a failed
+    request leaves no history line. Summaries are plain sentences built on the server (the UI just
+    shows them) and keep a copy of the user's name. A trip's history is deleted with the trip.
+36. **History size**: the API returns the newest 100 by default (max 500); the UI shows the last 50
+    in a collapsed "History" panel so it does not push the main content down.
+37. **real_check output is UTF-8** so names and the "→" arrow print the same on every Windows console.

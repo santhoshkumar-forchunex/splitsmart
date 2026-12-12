@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.database import DB_PATH
 from app.migrations import run_migrations
-from app.routes import auth, demo, expenses, groups, reports, settlements
+from app.routes import activity, auth, demo, expenses, groups, reports, settlements
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -30,7 +30,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-for module in (auth, groups, expenses, settlements, reports, demo):
+for module in (auth, groups, expenses, settlements, reports, activity, demo):
     app.include_router(module.router)
 
 

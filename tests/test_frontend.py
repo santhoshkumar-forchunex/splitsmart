@@ -36,7 +36,7 @@ def _normalise(path: str) -> str:
 
 def test_api_paths_used_in_js_exist():
     raw = {p for p in re.findall(r'[`"](/api/[^`"]*)[`"]', JS) if not p.endswith("/")}  # skip prefix checks
-    used = {_normalise(re.sub(r"\$\{[^}]+\}", "{x}", p)) for p in raw}
+    used = {_normalise(re.sub(r"\$\{[^}]+\}", "{x}", p.split("?")[0])) for p in raw}  # ignore query strings
     known = {_normalise(path) for path in app.openapi()["paths"]}
     assert len(used) >= 8, used
     assert used - known == set()

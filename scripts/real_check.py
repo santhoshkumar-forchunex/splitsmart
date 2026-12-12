@@ -460,6 +460,18 @@ def run_checks() -> None:
     status, _, _ = call("DELETE", f"/api/groups/{gid}/settlements/{claim['id']}", who="friend")
     check(status == 403, "Kabir cannot delete a confirmed payment -> 403")
 
+    print("\n== Activity history")
+    status, items, _ = call("GET", f"/api/groups/{gid}/activity", who="friend")
+    check(status == 200 and items[0]["action"] == "payment_confirmed", "newest activity is the confirmation")
+    check(
+        items[0]["user_name"] == "Diya" and items[0]["summary"] == "confirmed payment Kabir → Diya 100.00 INR",
+        f"activity says who and what: {items[0]['user_name']} {items[0]['summary']}",
+    )
+    actions = {a["action"] for a in items}
+    expected = {"demo_loaded", "joined", "member_claimed", "payment_recorded", "payment_rejected"}
+    check(expected <= actions, f"activity has {sorted(expected)}")
+    check(items[-1]["action"] == "demo_loaded", "oldest activity is loading the demo")
+
     print("\n== Remove member and delete group")
     status, dee, _ = call("POST", f"/api/groups/{g2}/members", {"name": "Dee"})
     check(call("DELETE", f"/api/groups/{g2}/members/{dee['id']}")[0] == 204, "DELETE unused member")
@@ -468,6 +480,7 @@ def run_checks() -> None:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # names and arrows print the same on every console
     print(f"Starting uvicorn app.main:app on port {PORT} with database {DB_FILE.name} ...")
     proc = start_server()
     try:

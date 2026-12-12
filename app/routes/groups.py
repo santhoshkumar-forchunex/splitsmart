@@ -10,6 +10,7 @@ from app.database import DbSession
 from app.models import Expense, ExpenseShare, Group, GroupAccess, Member, Settlement, new_invite_code
 from app.routes.common import Access, grant, group_access, group_out
 from app.schemas import GroupCreate, GroupListItem, GroupOut, InviteOut, JoinIn, MemberCreate, MemberOut
+from app.services.activity import record
 
 router = APIRouter(prefix="/api/groups", tags=["groups"])
 
@@ -84,6 +85,7 @@ def create_group(body: GroupCreate, user: CurrentUser, db: DbSession):
     ]
     db.add(group)
     grant(group, user, "owner")
+    record(db, group, user, "trip_created", f"created the trip with {len(names)} members: {', '.join(names)}")
     db.commit()
     db.refresh(group)
     return group_out(group_access(db, group.id, user))
@@ -96,6 +98,7 @@ def join_group(body: JoinIn, user: CurrentUser, db: DbSession):
         raise HTTPException(status_code=404, detail="Invite code not found. Check it with the trip owner.")
     if not any(a.user_id == user.id for a in group.access):
         grant(group, user, "member")
+        record(db, group, user, "joined", "joined the trip with the invite code")
         db.commit()
     return group_out(group_access(db, group.id, user))
 
@@ -120,6 +123,7 @@ def regenerate_invite(group_id: int, user: CurrentUser, db: DbSession):
     access = group_access(db, group_id, user)
     access.require_owner("change the invite code")
     access.group.invite_code = new_invite_code()
+    record(db, access.group, user, "invite_changed", "made a new invite code (the old one stopped working)")
     db.commit()
     return InviteOut(invite_code=access.group.invite_code)
 
@@ -133,6 +137,7 @@ def add_member(group_id: int, body: MemberCreate, user: CurrentUser, db: DbSessi
     _check_unique_names([m.name for m in group.members], [body.name])
     member = Member(group_id=group.id, name=body.name, user_id=user.id if body.is_me else None)
     db.add(member)
+    record(db, group, user, "member_added", f"added {body.name}" + (" (themselves)" if body.is_me else ""))
     _commit_members(db, body.name)
     db.refresh(member)
     return MemberOut(id=member.id, name=member.name, linked=body.is_me, is_me=body.is_me)
@@ -149,6 +154,7 @@ def claim_member(group_id: int, member_id: int, user: CurrentUser, db: DbSession
         raise HTTPException(status_code=409, detail=f"{member.name} is already linked to another account.")
     _ensure_not_linked_elsewhere(access)
     member.user_id = user.id
+    record(db, access.group, user, "member_claimed", f"said 'This is me' on {member.name}")
     db.commit()
     return MemberOut(id=member.id, name=member.name, linked=True, is_me=True)
 
@@ -162,7 +168,9 @@ def unclaim_member(group_id: int, member_id: int, user: CurrentUser, db: DbSessi
         raise HTTPException(status_code=409, detail=f"{member.name} is not linked to an account.")
     if member.user_id != user.id:
         access.require_owner("unlink another person")
+    who = "themselves" if member.user_id == user.id else "the account"
     member.user_id = None
+    record(db, access.group, user, "member_unclaimed", f"unlinked {who} from {member.name}")
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -193,5 +201,6 @@ def remove_member(group_id: int, member_id: int, user: CurrentUser, db: DbSessio
             ),
         )
     db.delete(member)
+    record(db, access.group, user, "member_removed", f"removed {member.name}")
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

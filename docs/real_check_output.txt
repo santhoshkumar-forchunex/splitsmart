@@ -113,6 +113,12 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
   [PASS] a confirmed payment moves Kabir's balance by 100.00
   [PASS] Kabir cannot delete a confirmed payment -> 403
 
+== Activity history
+  [PASS] newest activity is the confirmation
+  [PASS] activity says who and what: Diya confirmed payment Kabir → Diya 100.00 INR
+  [PASS] activity has ['demo_loaded', 'joined', 'member_claimed', 'payment_recorded', 'payment_rejected']
+  [PASS] oldest activity is loading the demo
+
 == Remove member and delete group
   [PASS] DELETE unused member
   [PASS] DELETE group
@@ -120,4 +126,4 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
 
 Server stopped.
 
-REAL CHECK: 83/83 checks passed
+REAL CHECK: 87/87 checks passed
