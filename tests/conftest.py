@@ -3,6 +3,7 @@
 import os
 
 os.environ.setdefault("SPLITSMART_DB", ":memory:")  # never touch the real database file
+os.environ.setdefault("SPLITSMART_SKIP_MIGRATIONS", "1")  # tests use create_all on a fresh DB
 
 import pytest
 from fastapi.testclient import TestClient

@@ -1,5 +1,6 @@
 """FastAPI application: API routers plus the single-page frontend from /static."""
 
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,7 +8,8 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.database import Base, engine
+from app.database import DB_PATH
+from app.migrations import run_migrations
 from app.routes import demo, expenses, groups, reports, settlements
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -15,7 +17,9 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    # Tests build their own in-memory schema and set SPLITSMART_SKIP_MIGRATIONS=1.
+    if not os.environ.get("SPLITSMART_SKIP_MIGRATIONS"):
+        run_migrations(f"sqlite:///{DB_PATH}")
     yield
 
 

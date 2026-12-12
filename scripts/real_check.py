@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("REALCHECK_PORT", "8799"))
+PORT = int(os.environ.get("REALCHECK_PORT", "8100"))
 BASE = f"http://127.0.0.1:{PORT}"
 DB_FILE = ROOT / "realcheck.db"
 

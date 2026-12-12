@@ -22,3 +22,4 @@ Thumbs.db
 # Real-check logs
 realcheck_*.log
 .realcheck-browser/
+.pytest_tmp/
