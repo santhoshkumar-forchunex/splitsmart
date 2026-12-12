@@ -131,7 +131,21 @@ debts A→B→C→A, 8 members, plus greedy-not-minimal, > 8 members, and unbala
 
 ## 7. Iterations
 
-_Self-review rounds follow below (Phases 7–8)._
+### Iteration 1 – Findings
+
+Line-by-line comparison of the app with KICKOFF.md and PLAN.md, plus probing with scripts.
+Every feature in KICKOFF.md is present. These problems were found:
+
+| # | Type | Finding |
+|---|------|---------|
+| 1 | Bug (security) | **CSV formula injection.** A member named `=HYPERLINK("http://evil")` is written to the CSV as is, and Excel/Sheets would run it as a formula. Confirmed with a probe script. |
+| 2 | Spec mismatch | **Zero split amounts accepted.** KICKOFF says "amounts > 0", but an exact share of 0.00 or a 0 % share was accepted and stored as a participant who owes nothing. PLAN.md also said "exact amounts ≥ 0". |
+| 3 | Bug (UI text) | For groups with more than 8 non-zero members the settle-up note read "the minimum possible found by greedy". Greedy is not proven minimal there, so the claim was wrong. |
+| 4 | Bug (robustness) | **Duplicate member race.** The case-insensitive duplicate check runs before the insert. Two simultaneous requests with the same name would hit the DB unique constraint and return **500** instead of 409. |
+| 5 | Weak test | **No automated frontend check.** Nothing verifies that the element ids used in `app.js` exist in `index.html`, or that the API paths it calls exist; only a manual screenshot covered the UI. |
+| 6 | Weak test | **Circular debts** were only tested with precomputed zero balances, never end-to-end from real expenses through the API. |
+| 7 | Code smell | `GroupCreate._strip_members` duplicates what `str_strip_whitespace` already does for list items (confirmed: the config strips nested strings). |
+| 8 | Docs | REPORT time table left Phase 6 open; PLAN.md splitting rules must match the fix for #2. |
 
 ## 8. Decisions and assumptions
 
