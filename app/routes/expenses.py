@@ -3,8 +3,8 @@
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser
-from app.database import DbSession
+from app.core.auth import CurrentUser
+from app.core.database import DbSession
 from app.models import Expense, ExpenseShare, Group
 from app.routes.common import Access, can_edit_expense, expense_out, group_access, member_names
 from app.schemas import ExpenseIn, ExpenseOut

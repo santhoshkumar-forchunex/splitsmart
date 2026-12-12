@@ -5,8 +5,8 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser
-from app.database import DbSession
+from app.core.auth import CurrentUser
+from app.core.database import DbSession
 from app.models import Expense, ExpenseShare, Group, GroupAccess, Member, Settlement, new_invite_code
 from app.routes.common import Access, grant, group_access, group_out
 from app.schemas import GroupCreate, GroupListItem, GroupOut, InviteOut, JoinIn, MemberCreate, MemberOut

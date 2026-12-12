@@ -1,9 +1,9 @@
-"""Alembic environment. Used by app/migrations.py at startup and by the `alembic` CLI."""
+"""Alembic environment. Used by app/core/migrations.py at startup and by the `alembic` CLI."""
 
 from alembic import context
 from sqlalchemy import create_engine
 
-from app.database import DB_PATH
+from app.config import DB_PATH
 from app.models import Base
 
 config = context.config

@@ -2,8 +2,8 @@
 
 from fastapi import APIRouter, status
 
-from app.auth import CurrentUser
-from app.database import DbSession
+from app.core.auth import CurrentUser
+from app.core.database import DbSession
 from app.routes.common import group_access, group_out
 from app.schemas import GroupOut
 from app.services.demo import load_demo

@@ -1,10 +1,13 @@
-"""End-to-end flows in a real browser (Level 2 upgrade 7). Fixtures: tests/e2e/conftest.py."""
+"""End-to-end flows in a real browser. Fixtures: tests/e2e/conftest.py."""
 
 import os
 import uuid
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import expect
+
+pytestmark = pytest.mark.e2e
 
 SHOTS = Path(__file__).resolve().parents[2] / "docs" / "screenshots"
 
@@ -33,7 +36,7 @@ def test_logged_out_visitor_sees_only_the_login(person):
     p.page.goto(p.base + "/")
     expect(p.page.locator("#auth-view")).to_be_visible()
     expect(p.page.locator("#app-view")).to_be_hidden()
-    screenshot(p.page, "level2-login")
+    screenshot(p.page, "login")
     form = p.page.locator("#login-form")
     form.locator("input[name=email]").fill("nobody@e2e.example.com")
     form.locator("input[name=password]").fill("wrong-password")
@@ -62,7 +65,7 @@ def test_demo_my_view_add_expense_and_history(person):
     page.click("#activity-card summary")
     expect(page.locator("#activity-list li").first).to_contain_text("You added 'Ice cream' 500.00 INR, paid by Diya")
     expect(page.locator("#activity-list")).to_contain_text("loaded the demo trip")
-    screenshot(page, "level2-demo-my-view")
+    screenshot(page, "demo-trip")
     p.assert_clean()  # also catches Content-Security-Policy violations
 
 
@@ -102,7 +105,7 @@ def test_invite_join_pay_and_confirm(person):
     asha.page.reload()
     box = asha.page.locator("#me-body .confirm-box")
     expect(box).to_contain_text("Ben says they paid Asha 100.00 INR")
-    screenshot(asha.page, "level2-confirm-payment")
+    screenshot(asha.page, "confirm-payment")
     box.get_by_role("button", name="Confirm").click()
     expect(asha.page.locator("#settlement-list")).to_contain_text("confirmed")
     expect(asha.page.locator("#me-body .confirm-box")).to_have_count(0)
@@ -146,20 +149,20 @@ def test_receiver_rejects_a_payment_not_received(person):
 
 
 def test_stale_invite_link_still_shows_my_trips(person):
-    """Review iteration 1, finding 2: a bad invite link must not hide the user's own trips."""
+    """A bad invite link must not hide the user's own trips."""
     p = person()
     address = email("mira")
     p.register("Mira", address)
     p.page.click("#load-demo")
     expect(p.page.locator("#group-name")).to_have_text("Goa 2026")
-    # Thousands separators in the plan and "You" card (finding 5), like in the balances.
+    # Thousands separators in the plan and "You" card , like in the balances.
     expect(p.page.locator("#plan-list")).to_contain_text("Meera pays Diya 10,572.90")
     expect(p.page.locator("#me-body")).to_contain_text("Meera pays you 10,572.90 INR")
     p.page.click("#logout")
     expect(p.page.locator("#auth-view")).to_be_visible()
 
-    expect(p.page.locator("#login-form")).to_be_visible()  # finding 6: log-in tab, not "Create account"
-    expect(p.page.locator("#group-name")).to_have_text("")  # finding 6: no trip data left in the page
+    expect(p.page.locator("#login-form")).to_be_visible()  # log-in tab, not "Create account"
+    expect(p.page.locator("#group-name")).to_have_text("")  # no trip data left in the page
     p.page.goto(f"{p.base}/#join=ZZZZZZZZZZ")
     p.page.reload()  # a link opened from a chat app is a fresh page load
     form = p.page.locator("#login-form")
@@ -172,7 +175,7 @@ def test_stale_invite_link_still_shows_my_trips(person):
 
 
 def test_owner_without_member_confirms_for_offline_friend(person):
-    """Review iteration 2: an owner who has not said "This is me" still sees the confirmations,
+    """An owner who has not said "This is me" still sees the confirmations,
     worded for confirming on behalf of a friend without an account."""
     owner, ben = person(), person()
     owner.register("Organiser", email("org"))

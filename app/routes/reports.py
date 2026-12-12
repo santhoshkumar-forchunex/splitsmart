@@ -6,8 +6,8 @@ import re
 
 from fastapi import APIRouter, Response
 
-from app.auth import CurrentUser
-from app.database import DbSession
+from app.core.auth import CurrentUser
+from app.core.database import DbSession
 from app.models import Group
 from app.routes.common import group_access, member_names
 from app.schemas import (

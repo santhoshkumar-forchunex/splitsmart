@@ -5,8 +5,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.auth import CurrentUser
-from app.database import DbSession
+from app.core.auth import CurrentUser
+from app.core.database import DbSession
 from app.routes.common import require_access
 from app.schemas import ActivityOut
 from app.services.activity import recent

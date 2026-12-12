@@ -1,0 +1,23 @@
+[project]
+name = "splitsmart"
+version = "2.0.0"
+description = "Smart trip expense splitter: shared expenses, confirmed payments, fewest settle-up payments."
+readme = "README.md"
+requires-python = ">=3.12"
+# Dependencies are pinned in requirements.txt (app) and requirements-dev.txt (tests, lint, E2E).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --basetemp=.pytest_tmp"
+markers = ["e2e: real-browser end-to-end tests (Playwright; skipped without a browser)"]
+filterwarnings = ["ignore:Using .httpx. with .starlette.testclient. is deprecated"]
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP", "SIM"]

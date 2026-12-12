@@ -4,13 +4,13 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import CurrentUser, end_session, start_session
-from app.database import DbSession
+from app.core.auth import CurrentUser, end_session, start_session
+from app.core.database import DbSession
+from app.core.ratelimit import AuthRateLimit
+from app.core.security import DUMMY_HASH, hash_password, verify_password
 from app.models import Group, GroupAccess, User
-from app.ratelimit import AuthRateLimit
 from app.routes.common import grant
 from app.schemas import AuthOut, LoginIn, RegisterIn, UserOut
-from app.security import DUMMY_HASH, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -20,7 +20,7 @@ def _user_out(user: User) -> UserOut:
 
 
 def _adopt_legacy_groups(db: DbSession, user: User) -> None:
-    """Level 1 trips have no owner. The first account ever registered becomes their owner."""
+    """Trips created before accounts existed have no owner. The first account registered becomes their owner."""
     if db.scalar(select(func.count(User.id))) != 1:
         return
     owned = select(GroupAccess.group_id)

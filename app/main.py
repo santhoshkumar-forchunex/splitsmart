@@ -1,9 +1,7 @@
 """FastAPI application: API routers plus the single-page frontend from /static."""
 
 import logging
-import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Response
 from fastapi.responses import FileResponse
@@ -11,20 +9,20 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import middleware
-from app.database import DB_PATH, DbSession
-from app.migrations import head_revision, run_migrations
-from app.ratelimit import auth_limiter
+from app.config import DB_PATH, SKIP_MIGRATIONS, STATIC_DIR
+from app.core import middleware
+from app.core.database import DbSession
+from app.core.migrations import head_revision, run_migrations
+from app.core.ratelimit import auth_limiter
 from app.routes import activity, auth, demo, expenses, groups, reports, settlements
 
 log = logging.getLogger("splitsmart")
-STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Tests build their own in-memory schema and set SPLITSMART_SKIP_MIGRATIONS=1.
-    if not os.environ.get("SPLITSMART_SKIP_MIGRATIONS"):
+    if not SKIP_MIGRATIONS:
         run_migrations(f"sqlite:///{DB_PATH}")
     yield
 
@@ -32,7 +30,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="SplitSmart",
     description="Smart trip expense splitter: record shared expenses and settle up with the fewest payments.",
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
