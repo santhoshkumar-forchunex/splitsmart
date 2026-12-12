@@ -124,6 +124,12 @@ Starting uvicorn app.main:app on port 8100 with database realcheck.db ...
   [PASS] DELETE group
   [PASS] deleted group is gone
 
+== Security headers and login rate limit
+  [PASS] GET / has security headers (CSP, nosniff, frame DENY)
+  [PASS] GET /api/groups/1 has security headers (CSP, nosniff, frame DENY)
+  [PASS] repeated wrong logins -> 429 with Retry-After: Too many login attempts. Please try again in 5 minutes.
+  [PASS] existing sessions keep working while logins are limited
+
 Server stopped.
 
-REAL CHECK: 87/87 checks passed
+REAL CHECK: 91/91 checks passed

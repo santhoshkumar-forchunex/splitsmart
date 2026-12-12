@@ -478,6 +478,24 @@ def run_checks() -> None:
     check(call("DELETE", f"/api/groups/{g2}")[0] == 204, "DELETE group")
     check(call("GET", f"/api/groups/{g2}")[0] == 404, "deleted group is gone")
 
+    print("\n== Security headers and login rate limit")
+    for path in ("/", f"/api/groups/{gid}"):
+        _, _, headers = call("GET", path)
+        check(
+            headers.get("x-frame-options") == "DENY"
+            and headers.get("x-content-type-options") == "nosniff"
+            and "default-src 'self'" in headers.get("content-security-policy", ""),
+            f"GET {path} has security headers (CSP, nosniff, frame DENY)",
+        )
+    wrong = {"email": "diya@example.com", "password": "not-the-password"}
+    codes = [call("POST", "/api/auth/login", wrong, who=None)[0] for _ in range(12)]
+    status, body, headers = call("POST", "/api/auth/login", wrong, who=None)
+    check(
+        status == 429 and int(headers.get("retry-after", "0")) > 0 and set(codes) <= {401, 429},
+        f"repeated wrong logins -> 429 with Retry-After: {body['detail']}",
+    )
+    check(call("GET", "/api/auth/me")[0] == 200, "existing sessions keep working while logins are limited")
+
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # names and arrows print the same on every console

@@ -88,3 +88,14 @@
 36. **History size**: the API returns the newest 100 by default (max 500); the UI shows the last 50
     in a collapsed "History" panel so it does not push the main content down.
 37. **real_check output is UTF-8** so names and the "→" arrow print the same on every Windows console.
+38. **Login rate limit** (upgrade 5): 10 login/register attempts per 5 minutes per client address,
+    counted in memory (sliding window), answering 429 with `Retry-After`. Successful attempts count
+    too (simpler, and registration spam is limited the same way). Configurable with
+    `SPLITSMART_AUTH_RATE` (e.g. `20/60`). `X-Forwarded-For` is not trusted, because anyone can
+    send it; behind a proxy this would need the proxy's address list.
+39. **Security headers** on every response: strict CSP (`'self'` only, no inline code; the page
+    already had none), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+    `Cross-Origin-Opener-Policy`, `Permissions-Policy`. `/docs` and `/redoc` keep working because the
+    CSP is not sent there (they load Swagger/ReDoc from a CDN and show no user data).
+40. **API responses are `Cache-Control: no-store`** (balances and account data are private);
+    static files keep normal caching.

@@ -8,8 +8,10 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import middleware
 from app.database import DB_PATH
 from app.migrations import run_migrations
+from app.ratelimit import auth_limiter
 from app.routes import activity, auth, demo, expenses, groups, reports, settlements
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -29,6 +31,9 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+app.state.reset_rate_limits = auth_limiter.reset  # used by the tests
+middleware.install(app)
 
 for module in (auth, groups, expenses, settlements, reports, activity, demo):
     app.include_router(module.router)

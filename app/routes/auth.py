@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.auth import CurrentUser, end_session, start_session
 from app.database import DbSession
 from app.models import Group, GroupAccess, User
+from app.ratelimit import AuthRateLimit
 from app.routes.common import grant
 from app.schemas import AuthOut, LoginIn, RegisterIn, UserOut
 from app.security import DUMMY_HASH, hash_password, verify_password
@@ -28,7 +29,7 @@ def _adopt_legacy_groups(db: DbSession, user: User) -> None:
 
 
 @router.post("/register", response_model=AuthOut, status_code=status.HTTP_201_CREATED)
-def register(body: RegisterIn, response: Response, db: DbSession):
+def register(body: RegisterIn, response: Response, db: DbSession, _limit: AuthRateLimit):
     if db.scalar(select(User).where(User.email == body.email)) is not None:
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please log in.")
     user = User(email=body.email, name=body.name, password_hash=hash_password(body.password))
@@ -47,7 +48,7 @@ def register(body: RegisterIn, response: Response, db: DbSession):
 
 
 @router.post("/login", response_model=AuthOut)
-def login(body: LoginIn, response: Response, db: DbSession):
+def login(body: LoginIn, response: Response, db: DbSession, _limit: AuthRateLimit):
     user = db.scalar(select(User).where(User.email == body.email))
     # Always run one hash check, so unknown emails take as long as wrong passwords.
     valid = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
