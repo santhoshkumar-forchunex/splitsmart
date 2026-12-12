@@ -672,3 +672,33 @@ def test_demo_reseed_replaces_only_demo_group(client):
     groups = client.get("/api/groups").json()
     assert sorted(g["id"] for g in groups) == sorted([own["id"], second["id"]])
     assert client.get(f"/api/groups/{first['id']}").status_code == 404
+
+
+def test_read_endpoints_use_a_constant_number_of_queries(client):
+    """No N+1: the query count must not grow with the number of expenses."""
+    from sqlalchemy import event
+
+    gid = client.post("/api/demo").json()["id"]
+    counter = {"n": 0}
+
+    def count(*_args, **_kwargs):
+        counter["n"] += 1
+
+    def queries(path):
+        counter["n"] = 0
+        assert client.get(path).status_code == 200
+        return counter["n"]
+
+    event.listen(client.engine, "before_cursor_execute", count)
+    try:
+        paths = [f"/api/groups/{gid}/{p}" for p in ("balances", "settle-up", "summary", "expenses")]
+        before = {p: queries(p) for p in paths}
+        m = client.get(f"/api/groups/{gid}").json()["members"]
+        for i in range(10):
+            body = expense(m[i % 5]["id"], "10", [{"member_id": x["id"]} for x in m])
+            assert client.post(f"/api/groups/{gid}/expenses", json=body).status_code == 201
+        after = {p: queries(p) for p in paths}
+    finally:
+        event.remove(client.engine, "before_cursor_execute", count)
+    assert after == before, (before, after)
+    assert max(after.values()) <= 6, after

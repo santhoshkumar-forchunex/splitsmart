@@ -49,7 +49,7 @@ environment variable to use another file.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                         # 258 unit, API and frontend-consistency tests
+pytest                         # 259 unit, API and frontend-consistency tests
 pytest --cov=app               # with coverage
 ruff check . && ruff format --check .   # lint and formatting
 python scripts/real_check.py   # starts a real server, calls every endpoint, stops it

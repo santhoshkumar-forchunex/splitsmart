@@ -6,7 +6,7 @@
 2. Expenses can be split equally, by exact amounts, or by percentages, with full validation.
 3. Balances are kept in integer cents, so they always sum to exactly 0.
 4. Settle-up combines a greedy planner with an exact zero-sum-subgroup search (≤ 8 members) and returns the plan with fewer payments.
-5. A one-page vanilla-JS frontend covers everything: summary chart, CSV export, a "Goa 2026" demo, plus 258 tests and a live end-to-end check.
+5. A one-page vanilla-JS frontend covers everything: summary chart, CSV export, a "Goa 2026" demo, plus 259 tests and a live end-to-end check.
 
 ## 2. Features delivered vs requested
 
@@ -121,9 +121,9 @@ python scripts/real_check.py
 |---|---:|---|
 | `tests/test_settlement.py` (incl. 150 random cases checked against brute force) | 163 | all passed |
 | `tests/test_splits.py` | 24 | all passed |
-| `tests/test_api.py` (every endpoint, valid and invalid input) | 68 | all passed |
+| `tests/test_api.py` (every endpoint, valid and invalid input, query count) | 69 | all passed |
 | `tests/test_frontend.py` (app.js ↔ index.html ids, form fields, API paths) | 3 | all passed |
-| **Total** | **258** | **258 passed, 0 failed** |
+| **Total** | **259** | **259 passed, 0 failed** |
 | Coverage (`pytest --cov=app`) | | **99 %** (only the production `get_db` body is not covered; tests override it) |
 | Real check (`scripts/real_check.py`, live uvicorn + headless Edge) | 65 checks | **65/65 passed** |
 | Lint (`ruff check`, rules E F W B I UP SIM) and `ruff format --check` | | **clean** |
@@ -199,6 +199,19 @@ and settle-up all worked), a SQL query count per request, and a consistency chec
 |---|------|---------|
 | 1 | Code smell (performance) | **N+1 queries.** Relationships load lazily, so every read endpoint runs one extra query per expense: 16 SQL queries for `balances`/`settle-up`/`summary` on the 12-expense demo, growing linearly with the trip. |
 | 2 | Docs | Iteration 2 fix #2 says the time table was completed, but section 10 still showed Phase 6 as open. |
+
+### Iteration 3 – Fixes and results
+
+| # | Fix | Verified by |
+|---|-----|-------------|
+| 1 | `lazy="selectin"` on the four collections (members, expenses, settlements, expense shares): **5 queries** per read endpoint, whatever the number of expenses (was 16 and growing) | new `test_read_endpoints_use_a_constant_number_of_queries` adds 10 expenses and asserts the count does not change; it **fails without the fix** (16 → 26) and passes with it |
+| 2 | Section 10 now covers every phase and iteration | – |
+
+**Results:** 259 tests passed, 0 failed; coverage 99 %; lint clean; real check 65/65 passed;
+clean-install check passed.
+
+**Stopping point:** 3 iterations done (the maximum). The third review found only the two
+items above, and both are fixed. The remaining items are design limits, listed in section 9.
 ## 8. Decisions and assumptions
 
 From [DECISIONS.md](DECISIONS.md):
@@ -245,4 +258,11 @@ Measured from the session clock and the commit times (wall clock, agent time).
 | 3 – Frontend (incl. headless-browser screenshot check) | 13:51 | 13:55 | ~3 min |
 | 4 – Tests | 13:55 | 13:58 | ~3 min |
 | 5 – Real check | 13:58 | 14:00 | ~2 min |
-| 6 – README and REPORT | 14:00 | _see below_ | |
+| 6 – README and REPORT | 14:00 | 14:02 | ~2 min |
+| 7 – Self-review, iteration 1 | 14:02 | 14:03 | ~1 min |
+| 8 – Fixes, iteration 1 | 14:03 | 14:06 | ~3 min |
+| 7 – Self-review, iteration 2 | 14:06 | 14:07 | ~1 min |
+| 8 – Fixes, iteration 2 | 14:07 | 14:08 | ~1.5 min |
+| 7 – Self-review, iteration 3 (incl. clean-install test) | 14:08 | 14:10 | ~2 min |
+| 8 – Fixes, iteration 3 and final report | 14:10 | 14:12 | ~2 min |
+| **Total** | 13:46 | 14:12 | **~26 min** |

@@ -34,14 +34,15 @@ class Group(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     # Order matters for deletes: settlements and expenses reference members.
+    # lazy="selectin" loads each collection in one query (no N+1 per expense).
     settlements: Mapped[list["Settlement"]] = relationship(
-        back_populates="group", cascade="all, delete-orphan", order_by="Settlement.id"
+        back_populates="group", cascade="all, delete-orphan", lazy="selectin", order_by="Settlement.id"
     )
     expenses: Mapped[list["Expense"]] = relationship(
-        back_populates="group", cascade="all, delete-orphan", order_by="Expense.id"
+        back_populates="group", cascade="all, delete-orphan", lazy="selectin", order_by="Expense.id"
     )
     members: Mapped[list["Member"]] = relationship(
-        back_populates="group", cascade="all, delete-orphan", order_by="Member.id"
+        back_populates="group", cascade="all, delete-orphan", lazy="selectin", order_by="Member.id"
     )
 
 
@@ -81,7 +82,7 @@ class Expense(Base):
     group: Mapped[Group] = relationship(back_populates="expenses")
     payer: Mapped[Member] = relationship()
     shares: Mapped[list["ExpenseShare"]] = relationship(
-        back_populates="expense", cascade="all, delete-orphan", order_by="ExpenseShare.member_id"
+        back_populates="expense", cascade="all, delete-orphan", lazy="selectin", order_by="ExpenseShare.member_id"
     )
 
 
