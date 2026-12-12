@@ -1,7 +1,7 @@
 """Groups (trips), members, invites and "This is me" links. Every endpoint needs a login."""
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -99,7 +99,11 @@ def join_group(body: JoinIn, user: CurrentUser, db: DbSession):
     if not any(a.user_id == user.id for a in group.access):
         grant(group, user, "member")
         record(db, group, user, "joined", "joined the trip with the invite code")
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:  # the same user joined at the same moment (double click, two tabs)
+            db.rollback()
+            db.refresh(group)
     return group_out(group_access(db, group.id, user))
 
 
@@ -153,9 +157,22 @@ def claim_member(group_id: int, member_id: int, user: CurrentUser, db: DbSession
     if member.user_id is not None:
         raise HTTPException(status_code=409, detail=f"{member.name} is already linked to another account.")
     _ensure_not_linked_elsewhere(access)
-    member.user_id = user.id
-    record(db, access.group, user, "member_claimed", f"said 'This is me' on {member.name}")
-    db.commit()
+    # Conditional update: if someone else claimed this member a moment ago, nothing changes.
+    # The unique (group, user) constraint stops one user claiming two members at the same moment.
+    try:
+        claimed = db.execute(
+            update(Member).where(Member.id == member.id, Member.user_id.is_(None)).values(user_id=user.id)
+        ).rowcount
+        if claimed == 1:
+            record(db, access.group, user, "member_claimed", f"said 'This is me' on {member.name}")
+            db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You are already linked to another member of this trip.") from None
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=f"{member.name} was just linked to another account.")
+    db.refresh(member)
     return MemberOut(id=member.id, name=member.name, linked=True, is_me=True)
 
 

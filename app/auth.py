@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.database import DbSession
 from app.models import AuthSession, User
@@ -43,11 +43,13 @@ CurrentUser = Annotated[User, Depends(current_user)]
 def start_session(db: DbSession, user: User, response: Response) -> str:
     """Create a session, set the cookie and return the token (for API clients)."""
     token = new_session_token()
+    now = datetime.now(UTC)
+    db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))  # housekeeping: drop dead sessions
     db.add(
         AuthSession(
             user_id=user.id,
             token_hash=hash_token(token),
-            expires_at=datetime.now(UTC) + timedelta(days=SESSION_DAYS),
+            expires_at=now + timedelta(days=SESSION_DAYS),
         )
     )
     db.commit()

@@ -228,8 +228,8 @@ function renderMe() {
     el("p", { class: "me-line" }, `You are ${me.name}: `, line, "."),
     mine.length
       ? el("ul", {}, ...mine.map((p) => el("li", {}, p.from_member_id === me.id
-        ? `Pay ${p.to_name} ${p.amount} ${cur}`
-        : `${p.from_name} pays you ${p.amount} ${cur}`,
+        ? `Pay ${p.to_name} ${fmt(p.amount_cents)} ${cur}`
+        : `${p.from_name} pays you ${fmt(p.amount_cents)} ${cur}`,
         pendingFor(p) ? el("span", { class: "status pending" }, "awaiting confirmation") : "")))
       : el("p", { class: "muted small" }, "No payments to make or receive."),
     toConfirm.length
@@ -350,7 +350,8 @@ function renderPlan() {
       : `${n} payment${n === 1 ? "" : "s"} — the minimum possible.`;
   list.replaceChildren(...plan.payments.map((p) =>
     el("li", {},
-      el("span", {}, p.text, " ", el("span", { class: "muted small" }, state.group.currency)),
+      el("span", {}, `${p.from_name} pays ${p.to_name} ${fmt(p.amount_cents)}`, " ",
+        el("span", { class: "muted small" }, state.group.currency)),
       pendingFor(p) ? el("span", { class: "status pending" }, "awaiting confirmation") : el("button", {
         type: "button", class: "secondary",
         onclick: (e) => run(async () => {
@@ -693,12 +694,16 @@ function resetExpenseForm() {
 /* ---------- accounts ---------- */
 
 function showAuth() {
+  const appearing = $("#auth-view").hidden;
   state.user = null;
   state.group = null;
   $("#auth-view").hidden = false;
   $("#app-view").hidden = true;
   $("#user-box").hidden = true;
   $("#join-hint").hidden = !sessionStorage.getItem("pendingJoin");
+  // Returning users log in; "Create account" is one click away. Only when the view appears,
+  // so a tab the user already picked is never switched under them.
+  if (appearing) switchTab(false);
 }
 
 async function showApp(user) {
@@ -711,10 +716,15 @@ async function showApp(user) {
   const pending = sessionStorage.getItem("pendingJoin");
   if (pending) {
     sessionStorage.removeItem("pendingJoin");
-    const group = await api("POST", "/api/groups/join", { code: pending });
-    await loadGroups();
-    await selectGroup(group.id);
-    return;
+    try {
+      const group = await api("POST", "/api/groups/join", { code: pending });
+      await loadGroups();
+      await selectGroup(group.id);
+      return;
+    } catch (err) {
+      // A stale or mistyped invite link must not hide the user's own trips.
+      showError(`Could not join with the invite link: ${err.message}`);
+    }
   }
   await loadGroups();
   const match = location.hash.match(/group=(\d+)/);
@@ -760,8 +770,8 @@ function wire() {
   });
   $("#logout").addEventListener("click", () => run(async () => {
     await api("POST", "/api/auth/logout");
-    history.replaceState(null, "", location.pathname);
-    showAuth();
+    // A fresh page load: no trip data of this user stays behind in the (hidden) page.
+    location.replace(location.pathname);
   }));
 
   $("#join-form").addEventListener("submit", (e) => {

@@ -143,3 +143,29 @@ def test_receiver_rejects_a_payment_not_received(person):
     expect(ben.page.locator("#settlement-list li", has_text="rejected")).to_contain_text("Delete")
     asha.assert_clean()
     ben.assert_clean()
+
+
+def test_stale_invite_link_still_shows_my_trips(person):
+    """Review iteration 1, finding 2: a bad invite link must not hide the user's own trips."""
+    p = person()
+    address = email("mira")
+    p.register("Mira", address)
+    p.page.click("#load-demo")
+    expect(p.page.locator("#group-name")).to_have_text("Goa 2026")
+    # Thousands separators in the plan and "You" card (finding 5), like in the balances.
+    expect(p.page.locator("#plan-list")).to_contain_text("Meera pays Diya 10,572.90")
+    expect(p.page.locator("#me-body")).to_contain_text("Meera pays you 10,572.90 INR")
+    p.page.click("#logout")
+    expect(p.page.locator("#auth-view")).to_be_visible()
+
+    expect(p.page.locator("#login-form")).to_be_visible()  # finding 6: log-in tab, not "Create account"
+    expect(p.page.locator("#group-name")).to_have_text("")  # finding 6: no trip data left in the page
+    p.page.goto(f"{p.base}/#join=ZZZZZZZZZZ")
+    p.page.reload()  # a link opened from a chat app is a fresh page load
+    form = p.page.locator("#login-form")
+    form.locator("input[name=email]").fill(address)
+    form.locator("input[name=password]").fill("e2e-password-1")
+    form.locator("button[type=submit]").click()
+    expect(p.page.locator("#error-text")).to_contain_text("Could not join with the invite link: Invite code not found")
+    expect(p.page.locator("#group-name")).to_have_text("Goa 2026")  # own trip still loads
+    p.assert_clean(allowed={(404, "/api/groups/join")})
