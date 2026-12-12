@@ -1,5 +1,6 @@
 """Activity history of a trip: who changed what, newest first."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -9,6 +10,13 @@ from app.database import DbSession
 from app.routes.common import group_access
 from app.schemas import ActivityOut
 from app.services.activity import recent
+
+
+def as_utc(moment: datetime) -> datetime:
+    """SQLite does not keep the time zone; stored times are UTC, so say so in the API
+    (otherwise browsers read "10:51" as local time and show "5 h ago" in India)."""
+    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment
+
 
 router = APIRouter(prefix="/api/groups/{group_id}/activity", tags=["activity"])
 
@@ -24,7 +32,7 @@ def list_activity(
     return [
         ActivityOut(
             id=a.id,
-            at=a.created_at,
+            at=as_utc(a.created_at),
             user_name=a.user_name or "Someone",
             is_me=a.user_id == user.id,
             action=a.action,

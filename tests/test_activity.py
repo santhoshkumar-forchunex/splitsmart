@@ -71,6 +71,8 @@ def test_every_change_is_recorded(client, other_client, trip):
     # Newest first, and the limit applies.
     assert [a["id"] for a in items] == sorted((a["id"] for a in items), reverse=True)
     assert len(_activity(client, gid, limit=3)) == 3
+    # Times carry their zone, so browsers do not mistake UTC for local time.
+    assert all(a["at"].endswith(("Z", "+00:00")) for a in items)
 
 
 def test_activity_needs_access(client, other_client, anon, trip):

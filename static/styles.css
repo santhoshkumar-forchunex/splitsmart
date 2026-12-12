@@ -178,3 +178,5 @@ li.rejected .amount { text-decoration: line-through; }
 .activity-list { margin-top: .6rem; }
 .activity-list li { font-size: .9rem; }
 .activity-list time { white-space: nowrap; }
+.meta-line { display: block; margin-top: .15rem; }
+.row-actions { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; }

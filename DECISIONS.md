@@ -110,3 +110,13 @@
     otherwise a new random id is made. It is returned on every response.
 44. **real_check writes the server output to `realcheck_server.log`** (git-ignored): the old unread
     pipe filled up once request logging was added and froze the server mid-check.
+45. **Browser E2E** (upgrade 7): Playwright drives the installed Microsoft Edge (`channel="msedge"`),
+    so no browser is downloaded outside this folder. The tests start their own uvicorn on port 8100
+    with a throw-away database and stop it afterwards; they skip (not fail) if Playwright, the
+    browser or the port is unavailable. `SPLITSMART_E2E_BROWSER=chromium` is used in CI.
+46. **E2E strictness**: every flow fails on any script error or CSP violation and on any failed
+    request other than the logged-out page's own "am I logged in?" check. This found a missing
+    favicon (404 on every page load), now `static/favicon.svg`.
+47. **Activity times are sent with their UTC zone**: SQLite drops the zone, so the browser read
+    UTC as local time and the History panel said "5 h ago" for a fresh change (seen in an E2E
+    screenshot). Payment rows were reflowed (date/note on a second line, buttons grouped).

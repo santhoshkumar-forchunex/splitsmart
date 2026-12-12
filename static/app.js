@@ -371,16 +371,18 @@ function renderSettlements() {
     el("li", { class: s.status === "rejected" ? "rejected" : "" },
       el("span", {}, `${s.from_name} paid ${s.to_name} `, el("span", { class: "amount" }, `${s.amount} ${cur}`),
         el("span", { class: `status ${s.status}`, title: decidedText(s) }, label[s.status]),
-        el("span", { class: "muted small" }, ` · ${s.date}${s.note ? " · " + s.note : ""}`)),
-      s.can_confirm ? decisionButtons(s) : "",
-      !s.can_delete ? "" : el("button", {
+        el("span", { class: "muted small meta-line" },
+          [s.date, s.note, s.recorded_by && `recorded by ${s.recorded_by}`].filter(Boolean).join(" · "))),
+      el("span", { class: "row-actions" },
+        s.can_confirm ? decisionButtons(s) : "",
+        !s.can_delete ? "" : el("button", {
         type: "button", class: "link del",
         onclick: (e) => run(async () => {
           if (!confirm(`Delete the payment ${s.from_name} → ${s.to_name} ${s.amount}?`)) return;
           await api("DELETE", `/api/groups/${state.group.id}/settlements/${s.id}`);
           await refreshAll();
         }, e.currentTarget),
-      }, "Delete"))
+      }, "Delete")))
   ));
   $("#no-settlements").hidden = state.settlements.length > 0;
 }
